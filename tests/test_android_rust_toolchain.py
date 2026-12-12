@@ -44,6 +44,9 @@ def test_rust_environment_uses_api_qualified_ndk_clang_for_all_cc_rs_spellings(t
     assert env["CXX_aarch64-linux-android"] == clangxx
     assert env["AR_aarch64_linux_android"] == ar
     assert env["CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"] == clang
+    assert f"-Lnative={prefix / 'lib'}" in env["CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS"]
+    assert "--max-page-size=16384" in env["CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS"]
+    assert env["ANDROID_API_LEVEL"] == "29"
     assert "--target=aarch64-linux-android29" not in env["CC"]
     assert env["PYO3_CROSS"] == "1"
     assert env["PYO3_CROSS_PYTHON_VERSION"] == "3.14"

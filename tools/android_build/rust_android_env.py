@@ -59,7 +59,11 @@ def rust_android_environment(
     cflags = "-O2 -fPIC"
     cxxflags = "-O2 -fPIC"
     linker = cc
-    rustflags = "-C link-arg=-Wl,-z,max-page-size=16384"
+    # Maturin derives PYO3_CROSS_LIB_DIR from the sysconfigdata directory
+    # when preparing a cross build. That directory is prefix/lib/pythonX.Y,
+    # while Android libpython is in prefix/lib. Keep an explicit native search
+    # path so the final NDK link can always resolve the exact target libpython.
+    rustflags = f"-Lnative={libpython.parent} -C link-arg=-Wl,-z,max-page-size=16384"
     env = dict(os.environ if base_env is None else base_env)
     env.update({
         "CC": cc,
@@ -76,6 +80,7 @@ def rust_android_environment(
         "PYO3_CROSS_LIB_DIR": str(prefix / "lib"),
         "PYO3_CROSS_INCLUDE_DIR": str(python_include),
         "FROSTWORK_ANDROID_API": str(api),
+        "ANDROID_API_LEVEL": str(api),
         "FROSTWORK_ANDROID_RUST_TARGET": TARGET,
     })
     # cc-rs accepts both target spellings. Set both so crates using either
