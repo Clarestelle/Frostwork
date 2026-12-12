@@ -15,6 +15,17 @@ from .build_native_probe import _dependency_closure, _run_readelf, NativeBuildEr
 from .rust_android_env import rust_android_environment
 
 
+def append_extension_soname_rustflag(env: dict[str, str], extension_filename: str) -> None:
+    """Set a deterministic DT_SONAME matching the importable extension filename."""
+    if "/" in extension_filename or "\\" in extension_filename or not extension_filename.endswith(".so"):
+        raise NativeBuildError("extension SONAME must be a plain .so filename")
+    key = "CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS"
+    existing = env.get(key, "").strip()
+    if not existing:
+        raise NativeBuildError("Android Rust linker flags are missing")
+    env[key] = f"{existing} -C link-arg=-Wl,-soname,{extension_filename}"
+
+
 def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
                              python_minor: str, api: int, extension_suffix: str,
                              project: str | Path, output_dir: str | Path) -> Path:
@@ -55,6 +66,10 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
         "PIP_DISABLE_PIP_VERSION_CHECK": "1",
         "MATURIN_NO_INSTALL_RUST": "1",
     })
+
+    append_extension_soname_rustflag(
+        env, f"frostwork_pyo3_probe{extension_suffix}"
+    )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-pyo3-maturin-") as temporary:

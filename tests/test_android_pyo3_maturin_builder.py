@@ -28,3 +28,17 @@ def test_pyo3_fixture_pins_isolated_maturin_and_pyo3_versions():
     assert 'crate-type = ["cdylib"]' in cargo
     assert "#[pymodule]" in source
     assert "wrap_pyfunction!(native_add, module)" in source
+
+
+def test_pyo3_builder_appends_exact_extension_soname_and_keeps_page_size_flag():
+    from tools.android_build.build_pyo3_maturin_probe import append_extension_soname_rustflag
+
+    env = {
+        "CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS":
+            "-Lnative=/python/lib -C link-arg=-Wl,-z,max-page-size=16384"
+    }
+    filename = "frostwork_pyo3_probe.cpython-314-aarch64-linux-android.so"
+    append_extension_soname_rustflag(env, filename)
+    flags = env["CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS"]
+    assert "-Wl,-z,max-page-size=16384" in flags
+    assert f"-Wl,-soname,{filename}" in flags
