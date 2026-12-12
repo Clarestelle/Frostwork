@@ -68,6 +68,7 @@ def build_probe_command(
     native_wheel: str | Path | None = None,
     package_wheel: str | Path | None = None,
     markupsafe_wheel: str | Path | None = None,
+    pyo3_wheel: str | Path | None = None,
 ) -> list[str]:
     """Build the official testbed invocation for runtime and optional C-extension probes."""
     probe_code = (

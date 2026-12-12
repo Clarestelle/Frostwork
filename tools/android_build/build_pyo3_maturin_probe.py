@@ -19,7 +19,7 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
                              python_minor: str, api: int, extension_suffix: str,
                              project: str | Path, output_dir: str | Path) -> Path:
     """Cross-build the PyO3 fixture using an isolated Maturin PEP 517 build."""
-    if not re.fullmatch(r"3\\.(14|15)", python_minor):
+    if not re.fullmatch(r"3\.(14|15)", python_minor):
         raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
     if api != 29:
         raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
