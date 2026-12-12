@@ -356,19 +356,19 @@ def test_runtime_probe_runner_prefers_google_maven_central_mirror(tmp_path):
 
     settings = tmp_path / "settings.gradle.kts"
     settings.write_text(
-        "pluginManagement {\\n"
-        "    repositories {\\n"
-        "        google()\\n"
-        "        mavenCentral()\\n"
-        "        gradlePluginPortal()\\n"
-        "    }\\n"
-        "}\\n"
-        "dependencyResolutionManagement {\\n"
-        "    repositories {\\n"
-        "        google()\\n"
-        "        mavenCentral()\\n"
-        "    }\\n"
-        "}\\n",
+        "pluginManagement {\n"
+        "    repositories {\n"
+        "        google()\n"
+        "        mavenCentral()\n"
+        "        gradlePluginPortal()\n"
+        "    }\n"
+        "}\n"
+        "dependencyResolutionManagement {\n"
+        "    repositories {\n"
+        "        google()\n"
+        "        mavenCentral()\n"
+        "    }\n"
+        "}\n",
         encoding="utf-8",
     )
 
@@ -389,7 +389,7 @@ def test_runtime_probe_runner_rejects_unexpected_gradle_repository_layout(tmp_pa
     from tools.android_build.run_runtime_probe import ProbeRunnerError, configure_testbed_maven_central_mirror
 
     settings = tmp_path / "settings.gradle.kts"
-    settings.write_text("repositories {\\n    mavenCentral()\\n}\\n", encoding="utf-8")
+    settings.write_text("repositories {\n    mavenCentral()\n}\n", encoding="utf-8")
 
     with pytest.raises(ProbeRunnerError, match="exactly two standard mavenCentral"):
         configure_testbed_maven_central_mirror(settings)
