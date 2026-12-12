@@ -59,6 +59,23 @@ def configure_testbed_for_arm64_translation(build_gradle_path: str | Path) -> No
     build_gradle_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def configure_testbed_maven_central_mirror(settings_gradle_path: str | Path) -> None:
+    """Prefer Google's Maven Central mirror before the rate-limited canonical endpoint."""
+    settings_gradle_path = Path(settings_gradle_path)
+    content = settings_gradle_path.read_text(encoding="utf-8")
+    mirror_line = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\\n'
+    mirror_count = content.count(mirror_line)
+    if mirror_count == 2:
+        return
+    if mirror_count != 0 or content.count("        mavenCentral()\\n") != 2:
+        raise ProbeRunnerError(
+            "expected exactly two standard mavenCentral() repository entries "
+            f"in {settings_gradle_path}; refusing to rewrite an unexpected Gradle settings file"
+        )
+    content = content.replace("        mavenCentral()\\n", mirror_line + "        mavenCentral()\\n")
+    settings_gradle_path.write_text(content, encoding="utf-8")
+
+
 def build_probe_command(
     python_executable: str,
     android_launcher: str | Path,
@@ -248,6 +265,9 @@ def run_runtime_probe(
     release_root = extract_release(archive_path, release_dir)
     configure_testbed_for_arm64_translation(
         release_root / "testbed" / "app" / "build.gradle.kts"
+    )
+    configure_testbed_maven_central_mirror(
+        release_root / "testbed" / "settings.gradle.kts"
     )
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)

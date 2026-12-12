@@ -349,3 +349,47 @@ def test_runtime_probe_output_requires_pyo3_import_proof():
         require_wheel_install=True,
         require_pyo3=True,
     )
+
+
+def test_runtime_probe_runner_prefers_google_maven_central_mirror(tmp_path):
+    from tools.android_build.run_runtime_probe import configure_testbed_maven_central_mirror
+
+    settings = tmp_path / "settings.gradle.kts"
+    settings.write_text(
+        "pluginManagement {\\n"
+        "    repositories {\\n"
+        "        google()\\n"
+        "        mavenCentral()\\n"
+        "        gradlePluginPortal()\\n"
+        "    }\\n"
+        "}\\n"
+        "dependencyResolutionManagement {\\n"
+        "    repositories {\\n"
+        "        google()\\n"
+        "        mavenCentral()\\n"
+        "    }\\n"
+        "}\\n",
+        encoding="utf-8",
+    )
+
+    configure_testbed_maven_central_mirror(settings)
+    configure_testbed_maven_central_mirror(settings)
+
+    result = settings.read_text(encoding="utf-8")
+    mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+    assert result.count(mirror) == 2
+    assert result.count("mavenCentral()") == 2
+    assert result.count("google()") == 2
+    assert "gradlePluginPortal()" in result
+    assert result.index(mirror) < result.index("mavenCentral()")
+
+
+def test_runtime_probe_runner_rejects_unexpected_gradle_repository_layout(tmp_path):
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, configure_testbed_maven_central_mirror
+
+    settings = tmp_path / "settings.gradle.kts"
+    settings.write_text("repositories {\\n    mavenCentral()\\n}\\n", encoding="utf-8")
+
+    with pytest.raises(ProbeRunnerError, match="exactly two standard mavenCentral"):
+        configure_testbed_maven_central_mirror(settings)
