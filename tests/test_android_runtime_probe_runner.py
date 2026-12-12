@@ -317,3 +317,35 @@ def test_runtime_probe_output_requires_markupsafe_install_and_runtime_proofs():
         require_wheel_install=True,
         require_markupsafe=True,
     )
+
+
+def test_runtime_probe_runner_installs_and_exercises_pyo3_maturin_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        pyo3_wheel="/tmp/pyo3/frostwork_pyo3_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "frostwork_pyo3_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl" in code
+    assert "import frostwork_pyo3_probe as pyo3" in code
+    assert "pyo3.native_add(19, 23) == 42" in code
+    assert "FROSTWORK_ANDROID_PYO3_EXTENSION=success" in code
+
+
+def test_runtime_probe_output_requires_pyo3_import_proof():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_PYO3_EXTENSION"):
+        validate_probe_output(
+            "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\n"
+            "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success",
+            require_wheel_install=True,
+            require_pyo3=True,
+        )
+    validate_probe_output(
+        "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\n"
+        "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\\n"
+        "FROSTWORK_ANDROID_PYO3_EXTENSION=success",
+        require_wheel_install=True,
+        require_pyo3=True,
+    )

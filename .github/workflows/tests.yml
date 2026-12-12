@@ -193,6 +193,10 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/native-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "NATIVE_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Set up Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
       - name: Download and verify pinned PyYAML and LibYAML source archives
         run: |
           set -euo pipefail
@@ -236,16 +240,25 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors "$url" --output "$wheel"
           echo "$sha256  $wheel" | sha256sum --check --strict -
           echo "MARKUPSAFE_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Install and exercise three Android wheels in one testbed session
+      - name: Build PyO3/Maturin Android ARM64 wheel through isolated PEP 517
+        run: |
+          set -euo pipefail
+          prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
+          python -m tools.android_build.build_pyo3_maturin_probe --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" --python-minor "${{ matrix.python-minor }}" --api 29 --extension-suffix "${{ matrix.extension-suffix }}" --project tests/fixtures/pyo3_maturin_probe --output-dir "$RUNNER_TEMP/pyo3-wheelhouse"
+          wheel="$(find "$RUNNER_TEMP/pyo3-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$wheel"
+          echo "PYO3_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Install and exercise four Android wheels in one testbed session
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
             --native-wheel "$NATIVE_WHEEL" --package-wheel "$PYYAML_ANDROID_WHEEL" \
-            --markupsafe-wheel "$MARKUPSAFE_ANDROID_WHEEL"
+            --markupsafe-wheel "$MARKUPSAFE_ANDROID_WHEEL" \
+            --pyo3-wheel "$PYO3_ANDROID_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
-        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_source_artifacts.py
+        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_pyo3_maturin_builder.py tests/test_android_source_artifacts.py
 
   package:
     needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat, android-native-baseline]
