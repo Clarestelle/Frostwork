@@ -79,11 +79,11 @@ def build_probe_command(
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
     selected_wheels = []
-    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel)):
+    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel), ("pyo3", pyo3_wheel)):
         if selected_wheel is None:
             continue
         wheel_match = re.fullmatch(
-            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
+            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0)-(cp3\d+)-(cp3\d+)-(android_\d+_arm64_v8a)\.whl",
             Path(selected_wheel).name,
         )
         if not wheel_match or wheel_match.group(1) != wheel_match.group(2):
@@ -144,6 +144,12 @@ def build_probe_command(
             "decoded = yaml.load(encoded, Loader=yaml.CLoader); "
             "assert decoded == sample, (encoded, decoded); "
             "print('FROSTWORK_ANDROID_PYYAML=success'); "
+        )
+    if pyo3_wheel is not None:
+        probe_code += (
+            "import frostwork_pyo3_probe as pyo3; "
+            "assert pyo3.native_add(19, 23) == 42; "
+            "print('FROSTWORK_ANDROID_PYO3_EXTENSION=success'); "
         )
     if markupsafe_wheel is not None:
         probe_code += (

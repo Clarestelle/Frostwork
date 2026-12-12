@@ -92,7 +92,7 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
         extracted.write_bytes(extension_data)
         dynamic = _run_readelf(readelf, "-d", "-W", target=extracted)
         symbols = _run_readelf(readelf, "--dyn-syms", "-W", target=extracted)
-        needed = re.findall(r"\\(NEEDED\\).*?Shared library: \\[([^\\]]+)\\]", dynamic)
+        needed = re.findall(r"\(NEEDED\).*?Shared library: \[([^\]]+)\]", dynamic)
         dependency_symbols = _dependency_closure(
             readelf=readelf, libpython=libpython, lib_dir=lib_dir,
             ndk_sysroot=prebuilt / "sysroot", api=api, initial_needed=needed)
