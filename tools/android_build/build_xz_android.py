@@ -45,6 +45,14 @@ def _find_xz_source(root: Path) -> Path:
     return candidates[0]
 
 
+def _enable_install_helper(source: Path) -> None:
+    """Restore the executable bit on the pinned source's install helper."""
+    install_helper = source / "build-aux" / "install-sh"
+    if not install_helper.is_file():
+        raise XzBuildError("XZ source archive is missing build-aux/install-sh")
+    os.chmod(install_helper, install_helper.stat().st_mode | 0o111)
+
+
 def _normalize_source_timestamps(source: Path) -> None:
     """Prevent extraction order from triggering unavailable Autotools regeneration."""
     fixed_time = 946684800
@@ -113,6 +121,7 @@ def build_xz_android(
         safe_extract_source_tarball(source_archive, extracted)
         source = _find_xz_source(extracted)
         _normalize_source_timestamps(source)
+        _enable_install_helper(source)
         configure = source / "configure"
         # Safe source extraction intentionally does not restore executable bits.
         # Invoke the verified source script through the host shell instead.

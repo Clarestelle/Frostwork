@@ -28,6 +28,7 @@ def make_archive(path: Path) -> Path:
         "configure": b"#!/bin/sh\nexit 0\n",
         "configure.ac": b"AC_INIT([XZ Utils], [5.2.5])\n",
         "src/liblzma/Makefile.am": b"lib_LTLIBRARIES = liblzma.la\n",
+        "build-aux/install-sh": b"#!/bin/sh\\nexit 0\\n",
     }
     with tarfile.open(path, "w:gz") as archive:
         for name, payload in files.items():
@@ -63,6 +64,8 @@ def test_xz_builder_installs_only_static_arm64_liblzma(tmp_path, monkeypatch):
         if command[0] == "/usr/bin/make" and command[1:] == ["-j2"]:
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if command[0] == "/usr/bin/make" and command[1:] == ["install"]:
+            install_helper = cwd / "build-aux/install-sh"
+            assert install_helper.stat().st_mode & 0o111
             archive = prefix / "lib/liblzma.a"
             archive.parent.mkdir(parents=True, exist_ok=True)
             archive.write_bytes(b"fake archive")
