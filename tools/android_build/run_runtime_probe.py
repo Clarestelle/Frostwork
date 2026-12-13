@@ -112,32 +112,10 @@ def build_probe_command(
         exact_wheel_abis = {match.group(1) for _, match, _ in selected_wheels if match.group(2) != "abi3"}
         if len(exact_wheel_abis) != 1:
             raise ProbeRunnerError("at least one matching CPython-specific wheel is required to establish the Android runtime version")
-        wheel_python = next(iter(exact_wheel_abis))
-        python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         probe_code += (
-            "import ensurepip, os, subprocess, sys, zipfile; "
-            "from pathlib import Path, PurePosixPath; "
+            "import os, sys; "
             "probe_site = os.path.dirname(os.path.abspath(sys.modules['frostwork_android_probe'].__file__)); "
-            "bundled_dir = Path(ensurepip.__file__).parent / '_bundled'; "
-            "pip_wheels = sorted(bundled_dir.glob('pip-*.whl')); "
-            "assert len(pip_wheels) == 1, f'expected one bundled pip wheel: {pip_wheels}'; "
-            "pip_bootstrap = os.path.join(probe_site, '.pip-bootstrap'); "
-            "os.makedirs(pip_bootstrap, exist_ok=True); "
-            "pip_archive = zipfile.ZipFile(pip_wheels[0]); "
-            "pip_names = pip_archive.namelist(); "
-            "assert all(not PurePosixPath(name).is_absolute() and '..' not in PurePosixPath(name).parts and not (len(name) > 1 and name[1] == ':') for name in pip_names), 'unsafe bundled pip wheel path'; "
-            "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
-            "sys.path.insert(0, pip_bootstrap); "
-            
-            "from pip._vendor.packaging.tags import android_platforms, cpython_tags; "
-            "from pip._vendor.packaging.utils import parse_wheel_filename; "
-            "pip_environment = os.environ.copy(); "
-            "pip_environment['PYTHONPATH'] = pip_bootstrap + (os.pathsep + pip_environment['PYTHONPATH'] if pip_environment.get('PYTHONPATH') else ''); "
-        )
-        pip_platforms = sorted({match.group(3) for _, match, _ in selected_wheels})
-        pip_abis = sorted({match.group(2) for _, match, _ in selected_wheels})
-        probe_code += (
-            "wheel_paths = []; "
+            "assert probe_site in sys.path, 'Android probe site-packages directory is not active'; "
         )
         for wheel_kind, wheel_match, wheel_filename in selected_wheels:
             wheel_platform = wheel_match.group(3)
@@ -147,37 +125,9 @@ def build_probe_command(
                 "runtime_python = tuple(sys.version_info[:2]); "
                 "wheel_abi = " + repr(wheel_match.group(2)) + "; "
                 "wheel_interpreter_minor = " + repr(int(wheel_match.group(1)[3:])) + "; "
-                "assert (runtime_python[0] == 3 and runtime_python[1] >= wheel_interpreter_minor) if wheel_abi == 'abi3' else runtime_python == (" + repr(int(python_version.split('.')[0])) + ", " + repr(int(python_version.split('.')[1])) + "), f'wheel CPython target does not match runtime: {runtime_python}'; "
-                "supported_platforms = tuple(android_platforms(api_level=device_api_level, abi='arm64_v8a')); "
-                "supported_tags = set(cpython_tags(python_version=runtime_python, abis=(wheel_abi,), platforms=supported_platforms)); "
-                "_, _, _, wheel_tags = parse_wheel_filename(" + repr(wheel_filename) + "); "
-                "assert not wheel_tags.isdisjoint(supported_tags), f'incompatible Android wheel tags: {wheel_tags}'; "
-                "wheel_paths.append(os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + ")); "
+                "assert (runtime_python[0] == 3 and runtime_python[1] >= wheel_interpreter_minor) if wheel_abi == 'abi3' else runtime_python == (3, wheel_interpreter_minor), f'wheel CPython target does not match runtime: {runtime_python}'; "
             )
-        probe_code += (
-            "pip_arguments = ['install', '--no-index', '--no-deps', "
-            "'--python-version', " + repr(python_version) + ", '--implementation', 'cp', '--target', probe_site]; "
-        )
-        for platform in pip_platforms:
-            probe_code += "pip_arguments.extend(['--platform', " + repr(platform) + "]); "
-        for abi in pip_abis:
-            probe_code += "pip_arguments.extend(['--abi', " + repr(abi) + "]); "
-        probe_code += (
-            "pip_arguments.extend(wheel_paths); \n"
-            "def run_pip_in_subinterpreter():\n"
-            "    from concurrent import interpreters\n"
-            "    pip_interpreter = interpreters.create()\n"
-            "    pip_result_queue = interpreters.create_queue()\n"
-            "    pip_interpreter.prepare_main(pip_bootstrap=pip_bootstrap, pip_arguments_json=json.dumps(pip_arguments), pip_result_queue=pip_result_queue)\n"
-            "    try:\n"
-            "        pip_interpreter.exec('import json, sys; sys.path.insert(0, pip_bootstrap); from pip._internal.cli.main import main; pip_result_queue.put(main(json.loads(pip_arguments_json)))')\n"
-            "        return pip_result_queue.get()\n"
-            "    finally:\n"
-            "        pip_interpreter.close()\n"
-            "pip_status = subprocess.run([sys.executable, '-m', 'pip', *pip_arguments], env=pip_environment, check=False).returncode if sys.executable else run_pip_in_subinterpreter(); "
-            "assert pip_status == 0, 'pip install failed for Android wheel batch: ' + str(pip_status); "
-            "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
-        )
+        probe_code += "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
         if any(kind == "package" for kind, _, _ in selected_wheels):
             probe_code += "print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); "
         if any(kind == "markupsafe" for kind, _, _ in selected_wheels):
@@ -342,6 +292,69 @@ def run_testbed_with_retries(
     return completed
 
 
+
+def install_android_wheels_with_host_pip(
+    python_executable: str,
+    target_dir: str | Path,
+    wheel_paths: list[str | Path],
+    *,
+    run=subprocess.run,
+) -> None:
+    """Install Android wheels into the testbed payload using an isolated host pip process."""
+    selected_paths = [Path(path) for path in wheel_paths]
+    if not selected_paths:
+        return
+    if not python_executable:
+        raise ProbeRunnerError("a host Python executable is required to install Android wheels")
+
+    wheel_pattern = re.compile(
+        r"(?:frostwork_native_probe-0\\.1\\.0|pyyaml-6\\.0\\.4|markupsafe-3\\.0\\.4|frostwork_pyo3_probe-0\\.1\\.0|bcrypt-5\\.1\\.0)-(cp3\\d+)-(cp3\\d+|abi3)-(android_\\d+_arm64_v8a)\\.whl"
+    )
+    selected_wheels = []
+    for path in selected_paths:
+        if not path.is_file() or path.suffix != ".whl":
+            raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {path}")
+        match = wheel_pattern.fullmatch(path.name)
+        if not match or (match.group(2) != "abi3" and match.group(1) != match.group(2)):
+            raise ProbeRunnerError(f"unexpected native wheel filename: {path.name}")
+        selected_wheels.append(match)
+
+    exact_wheel_abis = {match.group(1) for match in selected_wheels if match.group(2) != "abi3"}
+    if len(exact_wheel_abis) != 1:
+        raise ProbeRunnerError(
+            "at least one matching CPython-specific wheel is required to establish the Android runtime version"
+        )
+    wheel_python = next(iter(exact_wheel_abis))
+    python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
+    platforms = sorted({match.group(3) for match in selected_wheels})
+    abis = sorted({match.group(2) for match in selected_wheels})
+    command = [
+        python_executable, "-m", "pip", "install",
+        "--disable-pip-version-check", "--no-index", "--no-deps",
+        "--only-binary=:all:", "--python-version", python_version,
+        "--implementation", "cp", "--target", str(target_dir),
+    ]
+    for platform in platforms:
+        command.extend(["--platform", platform])
+    for abi in abis:
+        command.extend(["--abi", abi])
+    command.extend(str(path) for path in selected_paths)
+
+    Path(target_dir).mkdir(parents=True, exist_ok=True)
+    completed = run(
+        command, check=False, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True,
+    )
+    output = completed.stdout or ""
+    if output:
+        print(output, end="" if output.endswith("\\n") else "\\n")
+    if completed.returncode != 0:
+        raise subprocess.CalledProcessError(
+            completed.returncode, command, output=output
+        )
+
+
+
 def run_runtime_probe(
     archive_path: str | Path,
     probe_path: str | Path,
@@ -397,6 +410,10 @@ def run_runtime_probe(
             if not selected_path.is_file() or selected_path.suffix != ".whl":
                 raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {selected_path}")
             shutil.copy2(selected_path, wheelhouse / selected_path.name)
+        installed_wheels = [wheelhouse / Path(path).name for path in selected_paths]
+        install_android_wheels_with_host_pip(
+            python_executable, site_packages, installed_wheels
+        )
     required_markers = required_probe_markers(
         require_native_extension=native_extension_path is not None or native_wheel_path is not None,
         require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None or bcrypt_wheel_path is not None,
