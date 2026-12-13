@@ -54,16 +54,17 @@ def prefer_portable_abi3_suffix(environment: dict[str, str], shim_dir: str | Pat
     shim_dir = Path(shim_dir).resolve()
     shim_dir.mkdir(parents=True, exist_ok=True)
     sitecustomize = shim_dir / "sitecustomize.py"
-    sitecustomize.write_text(
-        "import importlib.machinery\\n"
-        "_suffixes = importlib.machinery.EXTENSION_SUFFIXES\\n"
-        "if '.abi3.so' in _suffixes:\\n"
-        "    importlib.machinery.EXTENSION_SUFFIXES = [\\n"
-        "        '.abi3.so',\\n"
-        "        *(suffix for suffix in _suffixes if suffix != '.abi3.so'),\\n"
-        "    ]\\n",
-        encoding="utf-8",
-    )
+    source = "\n".join([
+        "import importlib.machinery",
+        "_suffixes = importlib.machinery.EXTENSION_SUFFIXES",
+        "if '.abi3.so' in _suffixes:",
+        "    importlib.machinery.EXTENSION_SUFFIXES = [",
+        "        '.abi3.so',",
+        "        *(suffix for suffix in _suffixes if suffix != '.abi3.so'),",
+        "    ]",
+        "",
+    ])
+    sitecustomize.write_text(source, encoding="utf-8")
     existing = environment.get("PYTHONPATH", "")
     environment["PYTHONPATH"] = (
         str(shim_dir) + (os.pathsep + existing if existing else "")

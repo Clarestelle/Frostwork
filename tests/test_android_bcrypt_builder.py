@@ -1,3 +1,5 @@
+import os
+import subprocess
 import sys
 
 import pytest
@@ -48,15 +50,33 @@ def test_bcrypt_soname_flag_rejects_missing_target_rustflags():
 
 
 def test_cpython_315_build_prefers_portable_abi3_suffix(tmp_path):
-    environment = {"PYTHONPATH": "/existing/python/path"}
+    environment = os.environ.copy()
+    original_pythonpath = environment.get("PYTHONPATH", "")
     shim_dir = tmp_path / "python-startup"
     prefer_portable_abi3_suffix(environment, shim_dir)
 
-    assert environment["PYTHONPATH"].split(os.pathsep)[0] == str(shim_dir)
-    sitecustomize = (shim_dir / "sitecustomize.py").read_text(encoding="utf-8")
-    assert "'.abi3.so' in _suffixes" in sitecustomize
-    assert "'.abi3.so'," in sitecustomize
-    assert "suffix != '.abi3.so'" in sitecustomize
+    pythonpath_entries = environment["PYTHONPATH"].split(os.pathsep)
+    assert pythonpath_entries[0] == str(shim_dir)
+    if original_pythonpath:
+        assert pythonpath_entries[1] == original_pythonpath
+
+    sitecustomize_path = shim_dir / "sitecustomize.py"
+    sitecustomize = sitecustomize_path.read_text(encoding="utf-8")
+    compile(sitecustomize, str(sitecustomize_path), "exec")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import importlib.machinery; "
+            "print(importlib.machinery.EXTENSION_SUFFIXES[0])",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=environment,
+    )
+    assert result.stdout.strip() == ".abi3.so"
 
 
 def test_bcrypt_builder_rejects_unsupported_python_minor(tmp_path):
