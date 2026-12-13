@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "target": {
+    "platform": "android",
+    "architecture": "aarch64",
+    "android_abi": "arm64-v8a",
+    "minimum_api": 29,
+    "wheel_platform_tag": "android_29_arm64_v8a",
+    "autoconf_triplet": "aarch64-linux-android",
+    "rust_target": "aarch64-linux-android",
+    "libc": "bionic"
+  },
+  "cpython": {
+    "distribution": "official-python.org-android-embeddable",
+    "version": "3.15.3",
+    "archive": "python-3.15.3-aarch64-linux-android.tar.gz",
+    "url": "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz",
+    "sha256": "d15c5fd798d5e159754a75ac7a20af3915a6204f2afa49fbc82b49eb367dbdeb",
+    "libpython": "libpython3.15.so",
+    "soabi_policy": "probe-from-exact-official-android-runtime; never infer from filename"
+  },
+  "android_ndk": {
+    "release": "r30",
+    "revision": "30.0.16248370",
+    "channel": "LTS",
+    "host": "linux-x86_64",
+    "compiler_family": "LLVM clang/clang++",
+    "linker": "LLD"
+  },
+  "rust": {
+    "target": "aarch64-linux-android",
+    "linker_driver": "Android NDK clang"
+  },
+  "verification": {
+    "status": "baseline-pinned-not-yet-device-verified",
+    "required_levels": [
+      "archive-sha256",
+      "libpython-elf-aarch64",
+      "official-cpython-android-testbed",
+      "arm64-physical-device",
+      "droidpy-package-flow"
+    ]
+  }
+}

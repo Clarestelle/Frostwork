@@ -1,0 +1,29 @@
+name: Android native build baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-official-cpython:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Download official CPython Android ARM64 runtime
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz \
+            --output python-3.14.11-aarch64-linux-android.tar.gz
+      - name: Verify runtime archive identity and ELF architecture
+        run: |
+          python -m tools.android_build.verify_runtime \
+            --lock toolchains/android-arm64-cpython-3.14.json \
+            --archive python-3.14.11-aarch64-linux-android.tar.gz
+      - name: Run backend manifest tests
+        run: python -m pytest -q tests/test_android_build_manifest.py

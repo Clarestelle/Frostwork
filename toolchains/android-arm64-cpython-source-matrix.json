@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "target": {
+    "platform": "android",
+    "architecture": "aarch64",
+    "android_abi": "arm64-v8a",
+    "minimum_api": 29,
+    "wheel_platform_tag": "android_29_arm64_v8a",
+    "autoconf_triplet": "aarch64-linux-android",
+    "libc": "bionic"
+  },
+  "android_ndk": {
+    "release": "r30",
+    "revision": "30.0.16248370",
+    "host": "linux-x86_64",
+    "compiler": "LLVM clang/clang++",
+    "linker": "LLD"
+  },
+  "source_dependencies": [
+    {
+      "name": "bzip2",
+      "version": "1.0.8",
+      "archive": "bzip2-1.0.8.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/bzip2-1.0.8.tar.gz",
+      "sha256": "ab8d1b0cc087c20d4c32c0e4fcf7d0c733a95da12cedc6d63b3f0a9af07427e2"
+    },
+    {
+      "name": "libffi",
+      "version": "3.4.4",
+      "archive": "libffi-3.4.4.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/libffi-3.4.4.tar.gz",
+      "sha256": "9d802681adfea27d84cae0487a785fb9caa925bdad44c401b364c59ab2b8edda"
+    },
+    {
+      "name": "openssl",
+      "version": "3.5.9",
+      "archive": "openssl-3.5.9.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/openssl-3.5.9.tar.gz",
+      "sha256": "d6cf0d9a651f25fe506f6b3dc133a80b9b79a0bc565f570dcf8fdbd597551485"
+    },
+    {
+      "name": "sqlite",
+      "version": "3.50.4.0",
+      "archive": "sqlite-3.50.4.0.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/sqlite-3.50.4.0.tar.gz",
+      "sha256": "fb5ab81f27612b0a7b4861ba655906c76dc85ee969e7a4905d2075aff931e8d0"
+    },
+    {
+      "name": "xz",
+      "version": "5.2.5",
+      "archive": "xz-5.2.5.tar.gz",
+      "url": "https://github.com/python/cpython-source-deps/archive/refs/tags/xz-5.2.5.tar.gz",
+      "sha256": "a15c168e39e87d750c3dc766edc7f19bdda57dacf01e509678467eace91ad282"
+    }
+  ],
+  "runtimes": [
+    {
+      "version": "3.10.22",
+      "source_archive": "Python-3.10.22.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.10.22/Python-3.10.22.tgz",
+      "source_sha256": "9448b34d16f8e3db0964ac3ed9fb283197747543c2c021f283ffd2c8b7287357",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "end-of-life",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.11.18",
+      "source_archive": "Python-3.11.18.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tgz",
+      "source_sha256": "5f62711b12470fd435f83f1451c1b1ef4a179aebc715c716874b0967567d814e",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.12.16",
+      "source_archive": "Python-3.12.16.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tgz",
+      "source_sha256": "710c3e75dac8b2f258d9cd0f76e5c4c2e9175fac9e249c98901552f7cf33b7dd",
+      "builder": "frostwork-legacy-ndk-cross-build",
+      "upstream_build_reference": "Chaquopy target/python/build.sh legacy path (reference only)",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    },
+    {
+      "version": "3.13.18",
+      "source_archive": "Python-3.13.18.tgz",
+      "source_url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz",
+      "source_sha256": "99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a",
+      "builder": "cpython-official-android-build-script",
+      "upstream_build_reference": "CPython Android/android.py",
+      "lifecycle": "security-only",
+      "build_status": "source-pinned-build-not-implemented"
+    }
+  ],
+  "build_readiness": "source-pinned: CPython and native dependency sources have SHA-256 digests; Frostwork NDK dependency/runtime build drivers remain to be implemented",
+  "dependency_source_reference": "CPython v3.13.18 Misc/externals.spdx.json"
+}
