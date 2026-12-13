@@ -444,7 +444,7 @@ def test_runtime_probe_runner_batches_all_android_wheels_into_one_host_pip_invoc
 
     def fake_run(command, **kwargs):
         calls.append((command, kwargs))
-        return SimpleNamespace(returncode=0, stdout="host pip installation passed\\n")
+        return SimpleNamespace(returncode=0, stdout="host pip installation passed\n")
 
     install_android_wheels_with_host_pip(
         "python3", tmp_path / "site-packages", wheel_paths, run=fake_run

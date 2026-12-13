@@ -271,7 +271,7 @@ def run_testbed_with_retries(
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         output = completed.stdout or ""
         if output:
-        print(output, end="" if output.endswith("\n") else "\n")
+            print(output, end="" if output.endswith("\n") else "\n")
         missing = [marker for marker in required_markers if marker not in output]
         missing_proof = completed.returncode == 0 and bool(missing)
         if completed.returncode == 0 and not missing:
