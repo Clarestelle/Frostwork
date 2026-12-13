@@ -5,6 +5,7 @@ from pathlib import Path
 from .audit_native_elf import ElfAuditError, audit_native_elf
 from .build_native_probe import NativeBuildError, _dependency_closure, _run_readelf
 from .source_artifacts import safe_extract_source_tarball
+from .pep517_android import AndroidPep517EnvironmentError, create_android_pep517_environment
 
 PYYAML_VERSION = "6.0.4"
 PYYAML_SHA256 = "e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a"
@@ -124,24 +125,32 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         raise NativeBuildError("only CPython 3.14/3.15 are enabled")
     if api != 29:
         raise NativeBuildError("initial Android target is API 29")
-    if f"{sys.version_info.major}.{sys.version_info.minor}" != python_minor:
-        raise NativeBuildError("PEP 517 host Python must match target CPython minor")
     prefix, ndk = Path(prefix).resolve(), Path(ndk).resolve()
-    prebuilt = ndk / "toolchains/llvm/prebuilt/linux-x86_64"
-    clang, readelf = prebuilt/"bin/clang", prebuilt/"bin/llvm-readelf"
-    ar = prebuilt/"bin/llvm-ar"
+    suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
+    try:
+        toolchain = create_android_pep517_environment(
+            prefix=prefix,
+            ndk=ndk,
+            python_minor=python_minor,
+            api=api,
+            extension_suffix=suffix,
+        )
+    except AndroidPep517EnvironmentError as exc:
+        raise NativeBuildError(str(exc)) from exc
+
+    prebuilt = toolchain.sysroot.parent
+    clang, readelf = toolchain.clang, toolchain.readelf
+    libpython = toolchain.libpython
+    ar = prebuilt / "bin" / "llvm-ar"
     if not ar.is_file():
         # A host ar is a safe fallback for the generic archive container;
         # it does not inspect or rewrite the ARM64 ELF members.
         host_ar = shutil.which("ar")
         ar = Path(host_ar) if host_ar else ar
-    libpython = prefix/"lib"/f"libpython{python_minor}.so"
-    required = (clang, ar, readelf, libpython, prefix/"include"/f"python{python_minor}"/"Python.h", Path(pyyaml_archive), Path(libyaml_archive))
+    required = (ar, Path(pyyaml_archive), Path(libyaml_archive))
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise NativeBuildError("required PyYAML Android build inputs are missing: " + ", ".join(missing))
-    if not (prebuilt/"sysroot").is_dir():
-        raise NativeBuildError("Android NDK sysroot is missing: " + str(prebuilt/"sysroot"))
     output_dir = Path(output_dir); output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-pyyaml-") as tmp:
         root = Path(tmp); ly, py = root/"libyaml", root/"pyyaml"
@@ -157,10 +166,9 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         setup_text = setup_py.read_text(encoding="utf-8")
         _patch_pyyaml_setup_py(setup_py)
         cp = "cp" + python_minor.replace(".", "")
-        suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
         soname = "_yaml" + suffix
         target = f"--target=aarch64-linux-android{api}"
-        env = os.environ.copy()
+        env = dict(toolchain.environment)
         env.update({
             "CC": f"{clang} {target}",
             "FROSTWORK_ANDROID_CC": f"{clang} {target}",

@@ -2,6 +2,8 @@ from pathlib import Path
 import sys, zipfile
 import pytest
 from tools.android_build.build_pyyaml_android import retag_wheel, build_pyyaml, NativeBuildError, _patch_pyyaml_setup_py
+from tools.android_build import build_pyyaml_android as pyyaml_builder
+from tools.android_build.pep517_android import AndroidPep517EnvironmentError
 
 def test_retag_pyyaml_wheel_and_rebuild_record(tmp_path):
     old="yaml/_yaml.cpython-314-x86_64-linux-gnu.so"; dist="pyyaml-6.0.4.dist-info"
@@ -47,3 +49,31 @@ def test_pyyaml_build_ext_patch_fails_closed_when_upstream_changes(tmp_path):
     setup_py.write_text("    def build_extensions(self):\n        pass\n", encoding="utf-8")
     with pytest.raises(NativeBuildError, match="patch anchor changed"):
         _patch_pyyaml_setup_py(setup_py)
+
+
+def test_builder_delegates_common_toolchain_setup(tmp_path, monkeypatch):
+    captured = {}
+
+    def reject_from_shared_helper(**kwargs):
+        captured.update(kwargs)
+        raise AndroidPep517EnvironmentError("shared helper validation")
+
+    monkeypatch.setattr(
+        pyyaml_builder,
+        "create_android_pep517_environment",
+        reject_from_shared_helper,
+    )
+    with pytest.raises(NativeBuildError, match="shared helper validation"):
+        build_pyyaml(
+            prefix=tmp_path,
+            ndk=tmp_path,
+            python_minor="3.14",
+            api=29,
+            pyyaml_archive=tmp_path / "pyyaml.tar.gz",
+            libyaml_archive=tmp_path / "libyaml.tar.gz",
+            output_dir=tmp_path / "out",
+        )
+
+    assert captured["python_minor"] == "3.14"
+    assert captured["api"] == 29
+    assert captured["extension_suffix"] == ".cpython-314-aarch64-linux-android.so"
