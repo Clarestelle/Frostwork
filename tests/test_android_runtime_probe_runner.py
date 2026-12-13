@@ -126,7 +126,9 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
     assert "pip_arguments.extend(['--abi', 'cp314'])" in code
     assert "'--target', probe_site" in code
     assert "'.wheelhouse'" in code
-    assert "probe_site, wheel_path" in code
+    assert "wheel_paths = []; " in code
+    assert "wheel_paths.append(os.path.join(probe_site, '.wheelhouse'" in code
+    assert "pip_arguments.extend(wheel_paths)" in code
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "import frostwork_native_probe as native" in code
 
