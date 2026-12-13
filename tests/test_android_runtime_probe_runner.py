@@ -463,7 +463,7 @@ def test_runtime_probe_runner_batches_all_android_wheels_into_one_host_pip_invoc
     assert command.count("--abi") == 2
     assert "abi3" in command
     assert "cp314" in command
-    assert all(name in command for name in wheel_names)
+    assert all(any(argument.endswith(name) for argument in command) for name in wheel_names)
     assert kwargs["check"] is False
     assert kwargs["text"] is True
 
