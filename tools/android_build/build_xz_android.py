@@ -47,12 +47,13 @@ def _find_xz_source(root: Path) -> Path:
 
 def _run(
     runner: Callable, command: list[str], cwd: Path, env: dict[str, str],
-    *, text: bool = True,
+    *, text: bool = True, capture_output: bool = True,
 ):
     print("FROSTWORK_XZ_COMMAND=" + repr(command))
     try:
         return runner(
-            command, cwd=cwd, env=env, check=True, capture_output=True, text=text
+            command, cwd=cwd, env=env, check=True,
+            capture_output=capture_output, text=text,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise XzBuildError(f"XZ Android build command failed: {command[0]}") from exc
@@ -113,9 +114,10 @@ def build_xz_android(
             "--disable-lzma-links", "--disable-scripts", "--disable-doc",
             "--disable-nls", "--disable-symbol-versions", "--enable-threads=posix",
         ]
-        _run(runner, configure_args, source, toolchain.environment)
-        _run(runner, [make, "-j2"], source, toolchain.environment)
-        _run(runner, [make, "install"], source, toolchain.environment)
+        # Keep configure/make output in the CI log; these are target-build diagnostics.
+        _run(runner, configure_args, source, toolchain.environment, capture_output=False)
+        _run(runner, [make, "-j2"], source, toolchain.environment, capture_output=False)
+        _run(runner, [make, "install"], source, toolchain.environment, capture_output=False)
 
     archive = prefix / "lib/liblzma.a"
     header = prefix / "include/lzma.h"
