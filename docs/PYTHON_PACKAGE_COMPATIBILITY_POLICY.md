@@ -1,10 +1,21 @@
 # Python package compatibility policy
 
 ## Product goal
-
 Frostwork's package-build backend exists to make ordinary Python packages usable in DroidPy with the least special handling possible. The primary compatibility target is the official Python Package Index (PyPI) package ecosystem running on the official CPython Android runtime.
 
 C, C++, Rust, custom shared libraries, and Termux build tools are implementation options. None of them is a user-facing requirement when an already-compatible package can be installed.
+
+## Standards and platform boundaries
+
+Wheel compatibility follows the packaging standards rather than filename guesses:
+
+- **PEP 425 / platform compatibility tags:** a wheel is identified by its Python, ABI, and platform tag triple. The installer must compare the wheel's complete tag set with tags supported by the exact target interpreter.
+- **PEP 427:** wheel archive metadata, including the filename, `WHEEL` metadata and `RECORD`, must remain internally consistent.
+- **PEP 738:** Android wheels use `android_<api-level>_<abi>` platform tags. A runtime at API level N may accept wheels built for API N or lower, but not a wheel requiring a higher API level. The ABI must match the runtime (for example, `arm64_v8a` or `x86_64`).
+- **PEP 600:** `manylinux` describes compatibility for Linux systems using glibc. It is not an Android compatibility tag: Android uses Bionic, so a manylinux wheel must never be relabeled or accepted as an Android wheel.
+- **PEP 656:** `musllinux` describes musl-based Linux systems. It is likewise not an Android wheel policy.
+
+Frostwork's Android tooling uses the public tag-generation and wheel-filename parsing APIs from `packaging` (25.0 or newer), rather than maintaining a second implementation of PEP tag rules. On the actual DroidPy runtime, pip remains the installation resolver and its supported-tag list is authoritative.
 
 ## Installation and build preference order
 
