@@ -9,9 +9,25 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import subprocess
 import sys
 import sysconfig
 from typing import Any
+
+
+def _read_android_device_api_level() -> int | None:
+    """Read the running Android OS API level, not CPython's compiler target API."""
+    try:
+        completed = subprocess.run(
+            ["/system/bin/getprop", "ro.build.version.sdk"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return None
+    value = (completed.stdout or "").strip()
+    return int(value) if completed.returncode == 0 and value.isdigit() else None
 
 
 def collect_runtime_facts(
@@ -20,6 +36,7 @@ def collect_runtime_facts(
     sysconfig_module: Any = sysconfig,
     platform_module: Any = platform,
     expected_python: str | None = None,
+    android_device_api_level: int | None = None,
 ) -> dict[str, Any]:
     version_info = sys_module.version_info
     version = ".".join(str(part) for part in version_info[:3])
@@ -50,6 +67,11 @@ def collect_runtime_facts(
     ldlibrary = sysconfig_module.get_config_var("LDLIBRARY")
     runtime_minor = ".".join(version.split(".")[:2])
     expected = expected_python or runtime_minor
+    device_api_level = (
+        android_device_api_level
+        if android_device_api_level is not None
+        else _read_android_device_api_level()
+    )
 
     checks = {
         "cpython": implementation == "cpython",
@@ -59,6 +81,7 @@ def collect_runtime_facts(
         "soabi_present": bool(soabi),
         "shared_extension_suffix": bool(extension_suffix) and str(extension_suffix).endswith(".so"),
         "shared_libpython": bool(ldlibrary) and str(ldlibrary).startswith(f"libpython{runtime_minor}") and str(ldlibrary).endswith(".so"),
+        "android_device_api_level": type(device_api_level) is int and device_api_level >= 16,
     }
     errors = [name for name, passed in checks.items() if not passed]
 
@@ -90,6 +113,7 @@ def collect_runtime_facts(
                 sysconfig_module.get_config_var("ANDROID_API_LEVEL")
                 or sysconfig_module.get_config_var("ANDROID_API")
             ),
+            "android_device_api_level": device_api_level,
         },
         "validation": {
             "expected_python": expected,

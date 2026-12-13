@@ -47,11 +47,14 @@ def test_runtime_probe_reports_exact_android_cpython_abi_for_supported_versions(
         sys_module=modules[0],
         sysconfig_module=modules[1],
         platform_module=modules[2],
+        android_device_api_level=35,
     )
 
     assert result["runtime"]["version"] == ".".join(map(str, version))
     assert result["runtime"]["soabi"] == f"cpython-{version[0]}{version[1]}-aarch64-linux-android"
     assert result["runtime"]["android_api_level"] == 29
+    assert result["runtime"]["android_device_api_level"] == 35
+    assert result["validation"]["checks"]["android_device_api_level"] is True
     assert result["validation"]["passed"] is True
     assert result["validation"]["errors"] == []
 
@@ -62,6 +65,7 @@ def test_runtime_probe_does_not_certify_missing_soabi():
         sys_module=modules[0],
         sysconfig_module=modules[1],
         platform_module=modules[2],
+        android_device_api_level=35,
     )
     assert result["validation"]["passed"] is False
     assert "soabi_present" in result["validation"]["errors"]
@@ -73,6 +77,7 @@ def test_runtime_probe_accepts_arm64_target_under_x86_64_translation():
         sys_module=modules[0],
         sysconfig_module=modules[1],
         platform_module=modules[2],
+        android_device_api_level=35,
     )
     assert result["validation"]["passed"] is True
     assert result["runtime"]["machine"] == "x86_64"
@@ -93,7 +98,22 @@ def test_runtime_probe_rejects_host_platform_and_wrong_target_architecture():
         sys_module=modules[0],
         sysconfig_module=modules[1],
         platform_module=modules[2],
+        android_device_api_level=35,
     )
     assert result["validation"]["passed"] is False
     assert "android_platform" in result["validation"]["errors"]
     assert "arm64_target_abi" in result["validation"]["errors"]
+
+
+def test_runtime_probe_requires_the_actual_android_device_api_level():
+    modules = fake_runtime()
+    result = collect_runtime_facts(
+        sys_module=modules[0],
+        sysconfig_module=modules[1],
+        platform_module=modules[2],
+        android_device_api_level=None,
+    )
+    assert result["runtime"]["android_api_level"] == 29
+    assert result["runtime"]["android_device_api_level"] is None
+    assert result["validation"]["passed"] is False
+    assert "android_device_api_level" in result["validation"]["errors"]

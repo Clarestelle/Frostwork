@@ -92,6 +92,7 @@ def build_probe_command(
         "import json; "
         "from frostwork_android_probe import collect_runtime_facts; "
         "result = collect_runtime_facts(); "
+        "device_api_level = result['runtime']['android_device_api_level']; "
         "print('FROSTWORK_ANDROID_RUNTIME_PROBE=' + json.dumps(result, sort_keys=True)); "
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
@@ -131,6 +132,8 @@ def build_probe_command(
             wheel_platform = wheel_match.group(3)
             probe_code += (
                 "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
+                "wheel_api = int(" + repr(wheel_platform) + ".split('_')[1]); "
+                "assert wheel_api <= device_api_level, f'wheel requires Android API {wheel_api}, device API is {device_api_level}'; "
                 "pip_status = pip_main(['install', '--no-index', '--no-deps', "
                 "'--platform', " + repr(wheel_platform) + ", '--python-version', "
                 + repr(python_version) + ", '--implementation', 'cp', '--abi', "

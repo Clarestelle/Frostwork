@@ -90,6 +90,8 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
     assert "pip_main([" in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
+    assert "device_api_level = result['runtime']['android_device_api_level']" in code
+    assert "wheel_api <= device_api_level" in code
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "import frostwork_native_probe as native" in code
 
@@ -333,6 +335,7 @@ def test_runtime_probe_runner_allows_different_android_api_wheel_tags():
     assert code.count("pip_main(['install'") == 2
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--platform', 'android_24_arm64_v8a'" in code
+    assert "wheel_api <= device_api_level" in code
 
 
 def test_runtime_probe_output_requires_markupsafe_install_and_runtime_proofs():
