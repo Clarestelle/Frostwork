@@ -142,10 +142,20 @@ def build_bcrypt_android(
                 raise NativeBuildError("bcrypt wheel contains duplicate ZIP paths")
             metadata_files = [name for name in names if name.endswith(".dist-info/WHEEL")]
             extensions = [name for name in names if name.endswith("/_bcrypt.abi3.so")]
-            if len(metadata_files) != 1 or len(extensions) != 1:
+            extension_candidates = [
+                name for name in names
+                if name.endswith(".so") and "bcrypt" in name.lower()
+            ]
+            if len(metadata_files) != 1:
                 raise NativeBuildError(
-                    "bcrypt wheel must contain one WHEEL metadata file and "
-                    "one bcrypt/_bcrypt.abi3.so extension"
+                    "unexpected bcrypt wheel WHEEL metadata entries: "
+                    f"{metadata_files!r}"
+                )
+            if len(extensions) != 1:
+                raise NativeBuildError(
+                    "unexpected bcrypt wheel ABI3 extension entries: "
+                    "expected exactly one bcrypt/_bcrypt.abi3.so; "
+                    f"matching candidates={extension_candidates!r}"
                 )
             metadata = archive.read(metadata_files[0]).decode("utf-8")
             expected_tag = f"Tag: {BCRYPT_ABI_TAG}-android_{api}_arm64_v8a"

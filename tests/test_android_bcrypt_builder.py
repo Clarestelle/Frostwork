@@ -56,8 +56,10 @@ def test_bcrypt_builder_rejects_unsupported_python_minor(tmp_path):
 
 def test_bcrypt_builder_requires_matching_host_python(tmp_path):
     minor = "3.15" if sys.version_info.minor == 14 else "3.14"
+    source_archive = tmp_path / "bcrypt.tar.gz"
+    source_archive.write_bytes(b"placeholder")
     with pytest.raises(NativeBuildError, match="host Python must match"):
         build_bcrypt_android(
             prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=29,
-            source_archive=tmp_path / "bcrypt.tar.gz", output_dir=tmp_path / "dist",
+            source_archive=source_archive, output_dir=tmp_path / "dist",
         )
