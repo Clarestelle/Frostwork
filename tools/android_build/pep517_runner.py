@@ -8,7 +8,7 @@ from typing import Mapping, Sequence
 
 
 class Pep517WheelBuildError(RuntimeError):
-    """Raised when a PEP 517 project does not produce exactly one wheel."""
+    """Raised when a PEP 517 project does not produce exactly one fresh wheel."""
 
 
 def build_isolated_pep517_wheel(
@@ -18,15 +18,28 @@ def build_isolated_pep517_wheel(
     environment: Mapping[str, str],
     pip_args: Sequence[str] = (),
 ) -> Path:
-    """Run pip's isolated PEP 517 wheel build and return its single wheel artifact.
+    """Run pip's isolated PEP 517 wheel build and return its single fresh artifact.
 
     Backend-specific cross-compilation configuration belongs in the supplied
     environment and pip arguments; ABI tagging and ELF auditing stay with each
-    package adapter.
+    package adapter. A pre-existing wheel is rejected so stale artifacts can
+    never be mistaken for output from the current build.
     """
     project = Path(project).resolve()
     wheelhouse = Path(wheelhouse).resolve()
+    if not project.is_dir() or not (project / "pyproject.toml").is_file():
+        raise Pep517WheelBuildError(
+            f"PEP 517 project must contain pyproject.toml: {project}"
+        )
+
     wheelhouse.mkdir(parents=True, exist_ok=True)
+    existing_wheels = sorted(wheelhouse.glob("*.whl"))
+    if existing_wheels:
+        raise Pep517WheelBuildError(
+            "wheelhouse must not contain pre-existing wheels; "
+            f"found {[wheel.name for wheel in existing_wheels]}"
+        )
+
     command = [
         sys.executable,
         "-m",
