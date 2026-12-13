@@ -34,7 +34,6 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
         raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
     if api != 29:
         raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
-    expected_suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
     if extension_suffix != expected_suffix:
         raise NativeBuildError("extension suffix does not match the target Android CPython ABI")
     if f"{sys.version_info.major}.{sys.version_info.minor}" != python_minor:
