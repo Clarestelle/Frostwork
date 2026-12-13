@@ -34,6 +34,10 @@ def _make_android_inputs(tmp_path, minor):
     return prefix, ndk
 
 
+@pytest.mark.skipif(
+    sys.version_info[:2] not in {(3, 14), (3, 15)},
+    reason="Android PEP 517 environment currently targets CPython 3.14 and 3.15",
+)
 def test_android_pep517_environment_sets_target_compilers_and_cleans_host_paths(tmp_path):
     minor = _target_minor()
     prefix, ndk = _make_android_inputs(tmp_path, minor)
@@ -69,6 +73,10 @@ def test_android_pep517_environment_sets_target_compilers_and_cleans_host_paths(
     assert "-Wl,--no-undefined" in env["LDCXXSHARED"]
 
 
+@pytest.mark.skipif(
+    sys.version_info[:2] not in {(3, 14), (3, 15)},
+    reason="Android PEP 517 environment currently targets CPython 3.14 and 3.15",
+)
 def test_android_pep517_environment_rejects_missing_target_inputs(tmp_path):
     minor = _target_minor()
     prefix, ndk = _make_android_inputs(tmp_path, minor)
@@ -82,6 +90,10 @@ def test_android_pep517_environment_rejects_missing_target_inputs(tmp_path):
         )
 
 
+@pytest.mark.skipif(
+    sys.version_info[:2] not in {(3, 14), (3, 15)},
+    reason="Android PEP 517 environment currently targets CPython 3.14 and 3.15",
+)
 def test_android_pep517_environment_rejects_wrong_abi_and_api(tmp_path):
     minor = _target_minor()
     prefix, ndk = _make_android_inputs(tmp_path, minor)
@@ -102,6 +114,11 @@ def test_android_pep517_environment_rejects_wrong_abi_and_api(tmp_path):
 def test_pep517_builder_requires_matching_host_python(tmp_path):
     minor = "3.15" if sys.version_info.minor == 14 else "3.14"
     suffix = f".cpython-{minor.replace('.', '')}-aarch64-linux-android.so"
+    (tmp_path / "pyproject.toml").write_text(
+        '[build-system]\nrequires = ["setuptools"]\n'
+        'build-backend = "setuptools.build_meta"\n'
+    )
+    (tmp_path / "setup.py").write_text("from setuptools import setup\nsetup()\n")
     with pytest.raises(NativeBuildError, match="host Python must match"):
         build_pep517_probe(
             prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=29,
