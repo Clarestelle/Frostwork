@@ -61,7 +61,30 @@ def test_runner_rejects_zero_or_multiple_wheels(tmp_path, monkeypatch, artifacts
         )
 
 
-def test_runner_rejects_project_without_pyproject_before_invoking_pip(tmp_path, monkeypatch):
+def test_runner_accepts_setup_py_only_project_with_pep517_fallback(tmp_path, monkeypatch):
+    project = tmp_path / "legacy-project"
+    project.mkdir()
+    (project / "setup.py").write_text(
+        "from setuptools import setup\\nsetup(name='legacy-sample', version='1.0')\\n"
+    )
+    wheelhouse = tmp_path / "wheelhouse"
+
+    def fake_run(command, *, env, check, text):
+        output = Path(command[command.index("--wheel-dir") + 1])
+        (output / "legacy_sample-1.0-py3-none-any.whl").write_bytes(b"wheel")
+
+    monkeypatch.setattr(pep517_runner.subprocess, "run", fake_run)
+    result = pep517_runner.build_isolated_pep517_wheel(
+        project=project,
+        wheelhouse=wheelhouse,
+        environment={"CC": "android-clang"},
+    )
+
+    assert result.name == "legacy_sample-1.0-py3-none-any.whl"
+    assert not (project / "pyproject.toml").exists()
+
+
+def test_runner_rejects_project_without_build_entrypoint_before_invoking_pip(tmp_path, monkeypatch):
     project = tmp_path / "project"
     project.mkdir()
     invoked = False
@@ -71,7 +94,10 @@ def test_runner_rejects_project_without_pyproject_before_invoking_pip(tmp_path, 
         invoked = True
 
     monkeypatch.setattr(pep517_runner.subprocess, "run", fake_run)
-    with pytest.raises(pep517_runner.Pep517WheelBuildError, match="pyproject.toml"):
+    with pytest.raises(
+        pep517_runner.Pep517WheelBuildError,
+        match="pyproject.toml or setup.py",
+    ):
         pep517_runner.build_isolated_pep517_wheel(
             project=project,
             wheelhouse=tmp_path / "wheelhouse",

@@ -27,9 +27,12 @@ def build_isolated_pep517_wheel(
     """
     project = Path(project).resolve()
     wheelhouse = Path(wheelhouse).resolve()
-    if not project.is_dir() or not (project / "pyproject.toml").is_file():
+    has_pyproject = (project / "pyproject.toml").is_file()
+    has_setup_py = (project / "setup.py").is_file()
+    if not project.is_dir() or not (has_pyproject or has_setup_py):
         raise Pep517WheelBuildError(
-            f"PEP 517 project must contain pyproject.toml: {project}"
+            "PEP 517 project must contain pyproject.toml or setup.py: "
+            f"{project}"
         )
 
     wheelhouse.mkdir(parents=True, exist_ok=True)
