@@ -112,7 +112,8 @@ def build_xz_android(
             "--disable-shared", "--enable-static", "--disable-xz",
             "--disable-xzdec", "--disable-lzmadec", "--disable-lzmainfo",
             "--disable-lzma-links", "--disable-scripts", "--disable-doc",
-            "--disable-nls", "--disable-symbol-versions", "--enable-threads=posix",
+            "--disable-nls", "--disable-symbol-versions",
+            "--disable-dependency-tracking", "--enable-threads=posix",
         ]
         # Keep configure/make output in the CI log; these are target-build diagnostics.
         _run(runner, configure_args, source, toolchain.environment, capture_output=False)

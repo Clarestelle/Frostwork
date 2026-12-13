@@ -89,6 +89,7 @@ def test_xz_builder_installs_only_static_arm64_liblzma(tmp_path, monkeypatch):
     assert "--host=aarch64-linux-android" in configure
     assert "--disable-shared" in configure and "--enable-static" in configure
     assert "--disable-xz" in configure and "--enable-threads=posix" in configure
+    assert "--disable-dependency-tracking" in configure
     assert calls[0][1]["capture_output"] is False
     assert all(call[1]["capture_output"] is False for call in calls[:3])
     assert all(call[1]["text"] is False for call in calls if call[0][1:2] == ["p"])
