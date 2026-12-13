@@ -68,7 +68,8 @@ def test_cpython_315_build_prefers_portable_abi3_suffix(tmp_path):
         [
             sys.executable,
             "-c",
-            "import importlib.machinery; "
+            "import importlib.machinery, sysconfig; "
+            "print(repr(sysconfig.get_config_var('SOABI_PLATFORM'))); "
             "print(importlib.machinery.EXTENSION_SUFFIXES[0])",
         ],
         check=True,
@@ -76,7 +77,7 @@ def test_cpython_315_build_prefers_portable_abi3_suffix(tmp_path):
         text=True,
         env=environment,
     )
-    assert result.stdout.strip() == ".abi3.so"
+    assert result.stdout.splitlines() == ["''", ".abi3.so"]
 
 
 def test_bcrypt_builder_rejects_unsupported_python_minor(tmp_path):

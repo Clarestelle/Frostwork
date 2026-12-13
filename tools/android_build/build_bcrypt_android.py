@@ -56,12 +56,15 @@ def prefer_portable_abi3_suffix(environment: dict[str, str], shim_dir: str | Pat
     sitecustomize = shim_dir / "sitecustomize.py"
     source = "\n".join([
         "import importlib.machinery",
+        "import sysconfig",
         "_suffixes = importlib.machinery.EXTENSION_SUFFIXES",
         "if '.abi3.so' in _suffixes:",
         "    importlib.machinery.EXTENSION_SUFFIXES = [",
         "        '.abi3.so',",
         "        *(suffix for suffix in _suffixes if suffix != '.abi3.so'),",
         "    ]",
+        "# setuptools derives its abi3 suffix from SOABI_PLATFORM, not this list.",
+        "sysconfig.get_config_vars()['SOABI_PLATFORM'] = ''",
         "",
     ])
     sitecustomize.write_text(source, encoding="utf-8")
