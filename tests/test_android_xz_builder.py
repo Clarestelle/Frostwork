@@ -57,6 +57,8 @@ def test_xz_builder_installs_only_static_arm64_liblzma(tmp_path, monkeypatch):
         calls.append((command, kwargs))
         cwd = kwargs["cwd"]
         if command[0] == "/bin/sh" and command[1].endswith("/configure"):
+            timestamps = {path.stat().st_mtime_ns for path in cwd.rglob("*")}
+            assert len(timestamps) == 1
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if command[0] == "/usr/bin/make" and command[1:] == ["-j2"]:
             return SimpleNamespace(stdout="", stderr="", returncode=0)

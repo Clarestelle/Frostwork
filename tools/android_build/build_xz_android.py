@@ -45,6 +45,15 @@ def _find_xz_source(root: Path) -> Path:
     return candidates[0]
 
 
+def _normalize_source_timestamps(source: Path) -> None:
+    """Prevent extraction order from triggering unavailable Autotools regeneration."""
+    fixed_time = 946684800
+    entries = sorted(source.rglob("*"), key=lambda path: len(path.parts), reverse=True)
+    for path in entries:
+        os.utime(path, (fixed_time, fixed_time), follow_symlinks=False)
+    os.utime(source, (fixed_time, fixed_time), follow_symlinks=False)
+
+
 def _run(
     runner: Callable, command: list[str], cwd: Path, env: dict[str, str],
     *, text: bool = True, capture_output: bool = True,
@@ -103,6 +112,7 @@ def build_xz_android(
         extracted = Path(temporary) / "source"
         safe_extract_source_tarball(source_archive, extracted)
         source = _find_xz_source(extracted)
+        _normalize_source_timestamps(source)
         configure = source / "configure"
         # Safe source extraction intentionally does not restore executable bits.
         # Invoke the verified source script through the host shell instead.
