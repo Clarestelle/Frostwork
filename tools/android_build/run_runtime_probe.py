@@ -127,6 +127,8 @@ def build_probe_command(
             "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
             "sys.path.insert(0, pip_bootstrap); "
             "from pip._internal.cli.main import main as pip_main; "
+            "from pip._vendor.packaging.tags import android_platforms, cpython_tags; "
+            "from pip._vendor.packaging.utils import parse_wheel_filename; "
         )
         for wheel_kind, wheel_match, wheel_filename in selected_wheels:
             wheel_platform = wheel_match.group(3)
@@ -134,6 +136,12 @@ def build_probe_command(
                 "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
                 "wheel_api = int(" + repr(wheel_platform) + ".split('_')[1]); "
                 "assert wheel_api <= device_api_level, f'wheel requires Android API {wheel_api}, device API is {device_api_level}'; "
+                "runtime_python = tuple(sys.version_info[:2]); "
+                "assert runtime_python == (" + repr(int(python_version.split('.')[0])) + ", " + repr(int(python_version.split('.')[1])) + "), f'wheel CPython target does not match runtime: {runtime_python}'; "
+                "supported_platforms = tuple(android_platforms(api_level=device_api_level, abi='arm64_v8a')); "
+                "supported_tags = set(cpython_tags(python_version=runtime_python, abis=(" + repr(wheel_python) + ",), platforms=supported_platforms)); "
+                "_, _, _, wheel_tags = parse_wheel_filename(" + repr(wheel_filename) + "); "
+                "assert not wheel_tags.isdisjoint(supported_tags), f'incompatible Android wheel tags: {wheel_tags}'; "
                 "pip_status = pip_main(['install', '--no-index', '--no-deps', "
                 "'--platform', " + repr(wheel_platform) + ", '--python-version', "
                 + repr(python_version) + ", '--implementation', 'cp', '--abi', "

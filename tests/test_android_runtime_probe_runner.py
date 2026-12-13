@@ -92,6 +92,11 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "device_api_level = result['runtime']['android_device_api_level']" in code
     assert "wheel_api <= device_api_level" in code
+    assert "from pip._vendor.packaging.tags import android_platforms, cpython_tags" in code
+    assert "from pip._vendor.packaging.utils import parse_wheel_filename" in code
+    assert "android_platforms(api_level=device_api_level, abi='arm64_v8a')" in code
+    assert "wheel_tags.isdisjoint(supported_tags)" in code
+    assert "runtime_python == (3, 14)" in code
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "import frostwork_native_probe as native" in code
 
@@ -336,6 +341,8 @@ def test_runtime_probe_runner_allows_different_android_api_wheel_tags():
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--platform', 'android_24_arm64_v8a'" in code
     assert "wheel_api <= device_api_level" in code
+    assert "android_platforms(api_level=device_api_level, abi='arm64_v8a')" in code
+    assert "wheel_tags.isdisjoint(supported_tags)" in code
 
 
 def test_runtime_probe_output_requires_markupsafe_install_and_runtime_proofs():
