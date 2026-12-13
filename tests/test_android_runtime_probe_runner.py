@@ -159,6 +159,7 @@ def test_runtime_probe_output_requires_pip_and_native_import_markers():
     )
 
 
+
 def test_runtime_probe_runner_installs_and_exercises_pyyaml_wheel():
     command = build_probe_command(
         "python3",
@@ -167,11 +168,12 @@ def test_runtime_probe_runner_installs_and_exercises_pyyaml_wheel():
         package_wheel="/tmp/probe-site-packages/.wheelhouse/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert "pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl" in code
+    assert "wheel_api = int('android_29_arm64_v8a'.split('_')[1])" in code
+    assert "wheel_abi = 'cp314'" in code
+    assert "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_PYYAML=success" in code
     assert "yaml.CLoader" in code
     assert "yaml.CDumper" in code
-
 
 def test_runtime_probe_command_checks_native_extension_when_requested_even_without_wheel():
     command = build_probe_command(
@@ -343,17 +345,18 @@ def test_runtime_probe_output_requires_markupsafe_install_and_runtime_proofs():
     )
 
 
+
 def test_runtime_probe_runner_installs_and_exercises_pyo3_maturin_wheel():
     command = build_probe_command(
         "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
         pyo3_wheel="/tmp/pyo3/frostwork_pyo3_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert "frostwork_pyo3_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl" in code
+    assert "wheel_api = int('android_29_arm64_v8a'.split('_')[1])" in code
+    assert "wheel_abi = 'cp314'" in code
     assert "import frostwork_pyo3_probe as pyo3" in code
     assert "pyo3.native_add(19, 23) == 42" in code
     assert "FROSTWORK_ANDROID_PYO3_EXTENSION=success" in code
-
 
 def test_runtime_probe_output_requires_pyo3_import_proof():
     import pytest

@@ -271,7 +271,7 @@ def run_testbed_with_retries(
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         output = completed.stdout or ""
         if output:
-            print(output, end="" if output.endswith("\\n") else "\\n")
+        print(output, end="" if output.endswith("\n") else "\n")
         missing = [marker for marker in required_markers if marker not in output]
         missing_proof = completed.returncode == 0 and bool(missing)
         if completed.returncode == 0 and not missing:
@@ -308,7 +308,7 @@ def install_android_wheels_with_host_pip(
         raise ProbeRunnerError("a host Python executable is required to install Android wheels")
 
     wheel_pattern = re.compile(
-        r"(?:frostwork_native_probe-0\\.1\\.0|pyyaml-6\\.0\\.4|markupsafe-3\\.0\\.4|frostwork_pyo3_probe-0\\.1\\.0|bcrypt-5\\.1\\.0)-(cp3\\d+)-(cp3\\d+|abi3)-(android_\\d+_arm64_v8a)\\.whl"
+        r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0|bcrypt-5\.1\.0)-(cp3\d+)-(cp3\d+|abi3)-(android_\d+_arm64_v8a)\.whl",
     )
     selected_wheels = []
     for path in selected_paths:
