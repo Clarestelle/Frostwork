@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -41,6 +42,34 @@ def append_bcrypt_soname_rustflag(env: dict[str, str]) -> None:
 
 def expected_bcrypt_wheel_name(api: int) -> str:
     return f"bcrypt-{BCRYPT_VERSION}-{BCRYPT_ABI_TAG}-android_{api}_arm64_v8a.whl"
+
+def prefer_portable_abi3_suffix(environment: dict[str, str], shim_dir: str | Path) -> None:
+    """Keep CPython 3.15 host suffix discovery from leaking its platform into Android ABI3.
+
+    CPython 3.15 adds platform-qualified ABI3 suffixes ahead of the portable
+    .abi3.so suffix on the build host. setuptools-rust selects the first ABI3
+    suffix it sees. Frostwork's cp39-abi3 Android wheel must remain loadable by
+    CPython 3.14 as well, so the isolated PEP 517 process must prefer .abi3.so.
+    """
+    shim_dir = Path(shim_dir).resolve()
+    shim_dir.mkdir(parents=True, exist_ok=True)
+    sitecustomize = shim_dir / "sitecustomize.py"
+    sitecustomize.write_text(
+        "import importlib.machinery\\n"
+        "_suffixes = importlib.machinery.EXTENSION_SUFFIXES\\n"
+        "if '.abi3.so' in _suffixes:\\n"
+        "    importlib.machinery.EXTENSION_SUFFIXES = [\\n"
+        "        '.abi3.so',\\n"
+        "        *(suffix for suffix in _suffixes if suffix != '.abi3.so'),\\n"
+        "    ]\\n",
+        encoding="utf-8",
+    )
+    existing = environment.get("PYTHONPATH", "")
+    environment["PYTHONPATH"] = (
+        str(shim_dir) + (os.pathsep + existing if existing else "")
+    )
+
+
 
 
 def _find_bcrypt_project(extracted: Path) -> Path:
@@ -111,6 +140,8 @@ def build_bcrypt_android(
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-bcrypt-setuptools-rust-") as temporary:
         root = Path(temporary)
+        if python_minor == "3.15":
+            prefer_portable_abi3_suffix(env, root / "python-startup")
         extracted = root / "source"
         safe_extract_source_tarball(source_archive, extracted)
         project = _find_bcrypt_project(extracted)

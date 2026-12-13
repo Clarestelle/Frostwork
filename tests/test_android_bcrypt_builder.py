@@ -9,6 +9,7 @@ from tools.android_build.build_bcrypt_android import (
     BCRYPT_SOURCE_URL,
     BCRYPT_VERSION,
     append_bcrypt_soname_rustflag,
+    prefer_portable_abi3_suffix,
     build_bcrypt_android,
     expected_bcrypt_wheel_name,
 )
@@ -44,6 +45,18 @@ def test_bcrypt_soname_flag_preserves_android_page_alignment():
 def test_bcrypt_soname_flag_rejects_missing_target_rustflags():
     with pytest.raises(NativeBuildError, match="Rust linker flags are missing"):
         append_bcrypt_soname_rustflag({})
+
+
+def test_cpython_315_build_prefers_portable_abi3_suffix(tmp_path):
+    environment = {"PYTHONPATH": "/existing/python/path"}
+    shim_dir = tmp_path / "python-startup"
+    prefer_portable_abi3_suffix(environment, shim_dir)
+
+    assert environment["PYTHONPATH"].split(os.pathsep)[0] == str(shim_dir)
+    sitecustomize = (shim_dir / "sitecustomize.py").read_text(encoding="utf-8")
+    assert "'.abi3.so' in _suffixes" in sitecustomize
+    assert "'.abi3.so'," in sitecustomize
+    assert "suffix != '.abi3.so'" in sitecustomize
 
 
 def test_bcrypt_builder_rejects_unsupported_python_minor(tmp_path):
