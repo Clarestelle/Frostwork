@@ -89,7 +89,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
     assert "import ensurepip, os, subprocess, sys, zipfile" in code
     assert "subprocess.run([sys.executable, '-m', 'pip', *pip_arguments]" in code
     assert "pip_environment['PYTHONPATH']" in code
-    assert "if sys.executable else pip_main(pip_arguments)" in code
+    assert "if sys.executable else run_pip_in_subinterpreter()" in code
+    assert "from concurrent import interpreters" in code
+    assert "pip_interpreter.exec(" in code
+    assert "pip_result_queue.put(main(pip_arguments))" in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "device_api_level = result['runtime']['android_device_api_level']" in code
@@ -118,7 +121,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
     assert "import ensurepip, os, subprocess, sys, zipfile" in code
     assert "subprocess.run([sys.executable, '-m', 'pip', *pip_arguments]" in code
     assert "pip_environment['PYTHONPATH']" in code
-    assert "if sys.executable else pip_main(pip_arguments)" in code
+    assert "if sys.executable else run_pip_in_subinterpreter()" in code
+    assert "from concurrent import interpreters" in code
+    assert "pip_interpreter.exec(" in code
+    assert "pip_result_queue.put(main(pip_arguments))" in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--python-version', '3.14'" in code

@@ -155,7 +155,6 @@ def build_probe_command(
                 "wheel_paths.append(os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + ")); "
             )
         probe_code += (
-            "from pip._internal.cli.main import main as pip_main; "
             "pip_arguments = ['install', '--no-index', '--no-deps', "
             "'--python-version', " + repr(python_version) + ", '--implementation', 'cp', '--target', probe_site]; "
         )
@@ -164,8 +163,18 @@ def build_probe_command(
         for abi in pip_abis:
             probe_code += "pip_arguments.extend(['--abi', " + repr(abi) + "]); "
         probe_code += (
-            "pip_arguments.extend(wheel_paths); "
-            "pip_status = subprocess.run([sys.executable, '-m', 'pip', *pip_arguments], env=pip_environment, check=False).returncode if sys.executable else pip_main(pip_arguments); "
+            "pip_arguments.extend(wheel_paths); \n"
+            "def run_pip_in_subinterpreter():\n"
+            "    from concurrent import interpreters\n"
+            "    pip_interpreter = interpreters.create()\n"
+            "    pip_result_queue = interpreters.create_queue()\n"
+            "    pip_interpreter.prepare_main(pip_bootstrap=pip_bootstrap, pip_arguments=pip_arguments, pip_result_queue=pip_result_queue)\n"
+            "    try:\n"
+            "        pip_interpreter.exec('import sys; sys.path.insert(0, pip_bootstrap); from pip._internal.cli.main import main; pip_result_queue.put(main(pip_arguments))')\n"
+            "        return pip_result_queue.get()\n"
+            "    finally:\n"
+            "        pip_interpreter.close()\n"
+            "pip_status = subprocess.run([sys.executable, '-m', 'pip', *pip_arguments], env=pip_environment, check=False).returncode if sys.executable else run_pip_in_subinterpreter(); "
             "assert pip_status == 0, 'pip install failed for Android wheel batch: ' + str(pip_status); "
             "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
         )
