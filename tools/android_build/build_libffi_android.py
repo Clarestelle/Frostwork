@@ -155,9 +155,9 @@ def build_libffi_android(*, source_archive: str | Path, ndk: str | Path,
         extracted = Path(temporary) / "source"
         safe_extract_source_tarball(source_archive, extracted)
         source = _find_source(extracted)
-        _normalize_timestamps(source)
-        _enable_helpers(source)
         _apply_upstream_ffi_fix(source)
+        _enable_helpers(source)
+        _normalize_timestamps(source)
         configure = [
             "/bin/sh", str(source / "configure"),
             "--build=x86_64-pc-linux-gnu",

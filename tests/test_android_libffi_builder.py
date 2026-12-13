@@ -81,7 +81,8 @@ def test_libffi_builder_installs_static_arm64_library(tmp_path, monkeypatch):
             assert (cwd / "config.guess").stat().st_mode & 0o111
             assert "int open_temp_exec_file(void) FFI_HIDDEN;" in (cwd / "include/ffi_common.h").read_text()
             assert "#include <ffi.h>\n#include <ffi_common.h>" in (cwd / "src/tramp.c").read_text()
-            assert len({p.stat().st_mtime_ns for p in cwd.rglob("*")}) == 1
+            timestamps = {p.stat().st_mtime_ns for p in cwd.rglob("*")}
+            assert timestamps == {946684800000000000}
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if command[0] == "/usr/bin/make":
             if command[1:] == ["install"]:
