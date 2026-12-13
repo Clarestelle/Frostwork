@@ -12,6 +12,7 @@ from tools.android_build.build_bcrypt_android import (
     BCRYPT_VERSION,
     append_bcrypt_soname_rustflag,
     prefer_portable_abi3_suffix,
+    normalize_bcrypt_abi3_extension,
     build_bcrypt_android,
     expected_bcrypt_wheel_name,
 )
@@ -78,6 +79,42 @@ def test_cpython_315_build_prefers_portable_abi3_suffix(tmp_path):
         env=environment,
     )
     assert result.stdout.splitlines() == ["''", ".abi3.so"]
+
+
+def test_bcrypt_wheel_normalizes_host_qualified_abi3_member_and_record(tmp_path):
+    import base64
+    import csv
+    import hashlib
+    import io
+    import zipfile
+
+    wheel = tmp_path / "bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl"
+    extension_name = "bcrypt/_bcrypt.abi3-x86_64-linux-gnu.so"
+    extension_data = b"fake-elf-extension"
+    record_name = "bcrypt-5.1.0.dist-info/RECORD"
+    rows = [
+        [extension_name, "", ""],
+        [record_name, "", ""],
+    ]
+    record_buffer = io.StringIO(newline="")
+    csv.writer(record_buffer, lineterminator="\\n").writerows(rows)
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr(extension_name, extension_data)
+        archive.writestr(record_name, record_buffer.getvalue())
+
+    normalize_bcrypt_abi3_extension(wheel)
+
+    with zipfile.ZipFile(wheel) as archive:
+        assert "bcrypt/_bcrypt.abi3.so" in archive.namelist()
+        assert extension_name not in archive.namelist()
+        assert archive.read("bcrypt/_bcrypt.abi3.so") == extension_data
+        updated_rows = list(csv.reader(io.StringIO(archive.read(record_name).decode())))
+    extension_row = next(row for row in updated_rows if row[0] == "bcrypt/_bcrypt.abi3.so")
+    expected_digest = base64.urlsafe_b64encode(
+        hashlib.sha256(extension_data).digest()
+    ).rstrip(b"=").decode("ascii")
+    assert extension_row[1] == f"sha256={expected_digest}"
+    assert extension_row[2] == str(len(extension_data))
 
 
 def test_bcrypt_builder_rejects_unsupported_python_minor(tmp_path):

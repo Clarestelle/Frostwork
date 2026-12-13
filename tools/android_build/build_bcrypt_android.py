@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import csv
+import hashlib
+import io
 import json
 import os
 import re
@@ -42,6 +46,87 @@ def append_bcrypt_soname_rustflag(env: dict[str, str]) -> None:
 
 def expected_bcrypt_wheel_name(api: int) -> str:
     return f"bcrypt-{BCRYPT_VERSION}-{BCRYPT_ABI_TAG}-android_{api}_arm64_v8a.whl"
+
+
+def normalize_bcrypt_abi3_extension(wheel: str | Path) -> None:
+    """Normalize setuptools-rust's host-qualified ABI3 member inside the wheel.
+
+    setuptools-rust derives the extension filename from the build host's
+    SOABI_PLATFORM even when the wheel itself is correctly tagged for Android.
+    Rename only the archive member and regenerate its RECORD entry; the ELF
+    SONAME and Android wheel tag remain unchanged.
+    """
+    wheel = Path(wheel)
+    with zipfile.ZipFile(wheel, "r") as source:
+        names = source.namelist()
+        portable = "bcrypt/_bcrypt.abi3.so"
+        candidates = [
+            name for name in names
+            if name.startswith("bcrypt/_bcrypt.abi3-") and name.endswith(".so")
+        ]
+        if portable in names:
+            if candidates:
+                raise NativeBuildError(
+                    "bcrypt wheel contains both portable and host-qualified ABI3 extensions"
+                )
+            return
+        if len(candidates) != 1:
+            raise NativeBuildError(
+                "cannot normalize bcrypt ABI3 extension; expected exactly one "
+                f"host-qualified member, found {candidates!r}"
+            )
+        old_name = candidates[0]
+        records = [name for name in names if name.endswith(".dist-info/RECORD")]
+        if len(records) != 1:
+            raise NativeBuildError(
+                f"expected exactly one bcrypt wheel RECORD, found {records!r}"
+            )
+        record_name = records[0]
+        extension_data = source.read(old_name)
+        rows = list(csv.reader(io.StringIO(source.read(record_name).decode("utf-8"))))
+        record_found = False
+        for row in rows:
+            if row and row[0] == old_name:
+                digest = base64.urlsafe_b64encode(
+                    hashlib.sha256(extension_data).digest()
+                ).rstrip(b"=").decode("ascii")
+                row[0] = portable
+                row[1] = f"sha256={digest}"
+                row[2] = str(len(extension_data))
+                record_found = True
+                break
+        if not record_found:
+            raise NativeBuildError(
+                f"bcrypt wheel RECORD does not contain extension member {old_name!r}"
+            )
+        record_buffer = io.StringIO(newline="")
+        writer = csv.writer(record_buffer, lineterminator="\\n")
+        writer.writerows(rows)
+        record_data = record_buffer.getvalue().encode("utf-8")
+
+        temporary = wheel.with_name(wheel.name + ".normalized")
+        try:
+            with zipfile.ZipFile(temporary, "w") as destination:
+                for info in source.infolist():
+                    if info.filename == old_name:
+                        destination.writestr(
+                            zipfile.ZipInfo(portable, date_time=info.date_time),
+                            extension_data,
+                            compress_type=info.compress_type,
+                        )
+                    elif info.filename == record_name:
+                        destination.writestr(
+                            info, record_data, compress_type=info.compress_type
+                        )
+                    else:
+                        destination.writestr(
+                            info, source.read(info.filename),
+                            compress_type=info.compress_type,
+                        )
+            os.replace(temporary, wheel)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
 
 def prefer_portable_abi3_suffix(environment: dict[str, str], shim_dir: str | Path) -> None:
     """Keep CPython 3.15 host suffix discovery from leaking its platform into Android ABI3.
@@ -163,6 +248,8 @@ def build_bcrypt_android(
             )
         except Pep517WheelBuildError as exc:
             raise NativeBuildError(str(exc)) from exc
+
+        normalize_bcrypt_abi3_extension(wheel)
 
         expected_wheel = expected_bcrypt_wheel_name(api)
         if wheel.name != expected_wheel:
