@@ -115,8 +115,8 @@ def test_bcrypt_wheel_normalizes_host_qualified_abi3_member_and_record(tmp_path)
         assert normalized_info.create_system == 3
         assert normalized_info.external_attr == 0o100755 << 16
         record_data = archive.read(record_name)
-        assert record_data.endswith(b"\\n")
-        assert b"\\\\n" not in record_data
+        assert record_data.endswith(b"\n")
+        assert b"\\n" not in record_data
         updated_rows = list(csv.reader(io.StringIO(record_data.decode())))
     extension_row = next(row for row in updated_rows if row[0] == "bcrypt/_bcrypt.abi3.so")
     expected_digest = base64.urlsafe_b64encode(
