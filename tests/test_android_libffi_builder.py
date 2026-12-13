@@ -33,6 +33,8 @@ def make_archive(path: Path) -> Path:
         "config.guess": b"#!/bin/sh\necho x86_64-pc-linux-gnu\n",
         "config.sub": b"#!/bin/sh\necho aarch64-linux-android\n",
         "include/ffi.h.in": b"/* public API */\n",
+        "include/ffi_common.h": b"int ffi_tramp_is_present (void *closure) FFI_HIDDEN;\n",
+        "src/tramp.c": b"#ifdef __linux__\n#define _GNU_SOURCE 1\n#endif\n",
         "src/aarch64/ffi.c": b"int ffi_aarch64(void) { return 1; }\n",
         "src/aarch64/sysv.S": b".text\n",
     }
@@ -77,6 +79,8 @@ def test_libffi_builder_installs_static_arm64_library(tmp_path, monkeypatch):
             cwd = kwargs["cwd"]
             assert (cwd / "install-sh").stat().st_mode & 0o111
             assert (cwd / "config.guess").stat().st_mode & 0o111
+            assert "int open_temp_exec_file(void) FFI_HIDDEN;" in (cwd / "include/ffi_common.h").read_text()
+            assert "#include <ffi.h>\n#include <ffi_common.h>" in (cwd / "src/tramp.c").read_text()
             assert len({p.stat().st_mtime_ns for p in cwd.rglob("*")}) == 1
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if command[0] == "/usr/bin/make":
