@@ -56,7 +56,7 @@ def test_xz_builder_installs_only_static_arm64_liblzma(tmp_path, monkeypatch):
     def runner(command, **kwargs):
         calls.append((command, kwargs))
         cwd = kwargs["cwd"]
-        if command[0].endswith("/configure"):
+        if command[0] == "/bin/sh" and command[1].endswith("/configure"):
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if command[0] == "/usr/bin/make" and command[1:] == ["-j2"]:
             return SimpleNamespace(stdout="", stderr="", returncode=0)
@@ -98,7 +98,7 @@ def test_xz_builder_rejects_non_arm64_archive_member(tmp_path, monkeypatch):
     prefix = tmp_path / "prefix"
 
     def runner(command, **kwargs):
-        if command[0].endswith("/configure") or command[1:] in (["-j2"], ["install"]):
+        if (command[0] == "/bin/sh" and command[1].endswith("/configure")) or command[1:] in (["-j2"], ["install"]):
             if command[1:] == ["install"]:
                 archive = prefix / "lib/liblzma.a"
                 archive.parent.mkdir(parents=True, exist_ok=True)

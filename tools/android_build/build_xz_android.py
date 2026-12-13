@@ -45,10 +45,15 @@ def _find_xz_source(root: Path) -> Path:
     return candidates[0]
 
 
-def _run(runner: Callable, command: list[str], cwd: Path, env: dict[str, str]):
+def _run(
+    runner: Callable, command: list[str], cwd: Path, env: dict[str, str],
+    *, text: bool = True,
+):
     print("FROSTWORK_XZ_COMMAND=" + repr(command))
     try:
-        return runner(command, cwd=cwd, env=env, check=True, capture_output=True, text=True)
+        return runner(
+            command, cwd=cwd, env=env, check=True, capture_output=True, text=text
+        )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise XzBuildError(f"XZ Android build command failed: {command[0]}") from exc
 
@@ -66,8 +71,11 @@ def _audit_archive(archive: Path, ar: str, runner: Callable) -> int:
     if not members or len(members) != len(set(members)):
         raise XzBuildError("liblzma.a is empty or contains duplicate archive members")
     for member in members:
-        item = _run(runner, [ar, "p", str(archive), member], archive.parent, dict(os.environ))
-        payload = item.stdout.encode() if isinstance(item.stdout, str) else item.stdout
+        item = _run(
+            runner, [ar, "p", str(archive), member], archive.parent,
+            dict(os.environ), text=False,
+        )
+        payload = item.stdout
         if not _is_arm64_elf(payload):
             raise XzBuildError("liblzma.a contains a non-ELF64 AArch64 object: " + member)
     return len(members)
@@ -95,10 +103,10 @@ def build_xz_android(
         safe_extract_source_tarball(source_archive, extracted)
         source = _find_xz_source(extracted)
         configure = source / "configure"
-        if not os.access(configure, os.X_OK):
-            raise XzBuildError("XZ source configure script is not executable")
+        # Safe source extraction intentionally does not restore executable bits.
+        # Invoke the verified source script through the host shell instead.
         configure_args = [
-            str(configure), "--build=x86_64-pc-linux-gnu",
+            "/bin/sh", str(configure), "--build=x86_64-pc-linux-gnu",
             "--host=aarch64-linux-android", f"--prefix={prefix}",
             "--disable-shared", "--enable-static", "--disable-xz",
             "--disable-xzdec", "--disable-lzmadec", "--disable-lzmainfo",
