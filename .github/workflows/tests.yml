@@ -229,6 +229,22 @@ jobs:
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
             --api 29
+      - name: Download and build pinned OpenSSL Android ARM64 dependency
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from tools.android_build.source_artifacts import download_verified_source
+          from tools.android_build.source_matrix import load_source_matrix
+          matrix = load_source_matrix("toolchains/android-arm64-cpython-source-matrix.json")
+          dependency = next(item for item in matrix["source_dependencies"] if item["name"] == "openssl")
+          download_verified_source(dependency["url"], dependency["sha256"], Path("/tmp") / dependency["archive"])
+          PY
+          python -m tools.android_build.build_openssl_android \
+            --source-archive /tmp/openssl-3.5.9.tar.gz \
+            --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
+            --prefix "$RUNNER_TEMP/android-native-prefix" \
+            --api 29
       - name: Build isolated third-party Android wheel through PEP 517
         run: |
           set -euo pipefail
