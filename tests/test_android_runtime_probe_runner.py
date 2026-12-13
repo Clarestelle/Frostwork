@@ -86,8 +86,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
     assert "ensurepip.__file__" in code
     assert "pip_bootstrap" in code
     assert "ensurepip.bootstrap" not in code
-    assert "from pip._internal.cli.main import main as pip_main" in code
-    assert "pip_main([" in code
+    assert "import subprocess" in code
+    assert "subprocess.run([sys.executable, '-m', 'pip'" in code
+    assert "pip_environment['PYTHONPATH']" in code
+    assert "pip_main([" not in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "device_api_level = result['runtime']['android_device_api_level']" in code
@@ -113,8 +115,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
     assert "ensurepip.__file__" in code
     assert "pip_bootstrap" in code
     assert "ensurepip.bootstrap" not in code
-    assert "from pip._internal.cli.main import main as pip_main" in code
-    assert "pip_main([" in code
+    assert "import subprocess" in code
+    assert "subprocess.run([sys.executable, '-m', 'pip'" in code
+    assert "pip_environment['PYTHONPATH']" in code
+    assert "pip_main([" not in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--python-version', '3.14'" in code

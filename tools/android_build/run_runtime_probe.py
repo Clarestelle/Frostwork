@@ -115,7 +115,7 @@ def build_probe_command(
         wheel_python = next(iter(exact_wheel_abis))
         python_version = f"{wheel_python[2]}.{wheel_python[3:]}"
         probe_code += (
-            "import ensurepip, os, sys, zipfile; "
+            "import ensurepip, os, subprocess, sys, zipfile; "
             "from pathlib import Path, PurePosixPath; "
             "probe_site = os.path.dirname(os.path.abspath(sys.modules['frostwork_android_probe'].__file__)); "
             "bundled_dir = Path(ensurepip.__file__).parent / '_bundled'; "
@@ -128,9 +128,11 @@ def build_probe_command(
             "assert all(not PurePosixPath(name).is_absolute() and '..' not in PurePosixPath(name).parts and not (len(name) > 1 and name[1] == ':') for name in pip_names), 'unsafe bundled pip wheel path'; "
             "pip_archive.extractall(pip_bootstrap); pip_archive.close(); "
             "sys.path.insert(0, pip_bootstrap); "
-            "from pip._internal.cli.main import main as pip_main; "
+            
             "from pip._vendor.packaging.tags import android_platforms, cpython_tags; "
             "from pip._vendor.packaging.utils import parse_wheel_filename; "
+            "pip_environment = os.environ.copy(); "
+            "pip_environment['PYTHONPATH'] = pip_bootstrap + (os.pathsep + pip_environment['PYTHONPATH'] if pip_environment.get('PYTHONPATH') else ''); "
         )
         for wheel_kind, wheel_match, wheel_filename in selected_wheels:
             wheel_platform = wheel_match.group(3)
@@ -146,10 +148,10 @@ def build_probe_command(
                 "supported_tags = set(cpython_tags(python_version=runtime_python, abis=(wheel_abi,), platforms=supported_platforms)); "
                 "_, _, _, wheel_tags = parse_wheel_filename(" + repr(wheel_filename) + "); "
                 "assert not wheel_tags.isdisjoint(supported_tags), f'incompatible Android wheel tags: {wheel_tags}'; "
-                "pip_status = pip_main(['install', '--no-index', '--no-deps', "
+                "pip_status = subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-index', '--no-deps', "
                 "'--platform', " + repr(wheel_platform) + ", '--python-version', "
                 + repr(python_version) + ", '--implementation', 'cp', '--abi', "
-                + repr(wheel_match.group(2)) + ", '--target', probe_site, wheel_path]); "
+                + repr(wheel_match.group(2)) + ", '--target', probe_site, wheel_path], env=pip_environment, check=False).returncode; "
                 "assert pip_status == 0, 'pip install failed for " + wheel_kind + ": ' + str(pip_status); "
                 "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
                 + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
