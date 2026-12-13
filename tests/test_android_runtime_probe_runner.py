@@ -437,3 +437,34 @@ def test_runtime_probe_runner_rejects_unexpected_gradle_repository_layout(tmp_pa
 
     with pytest.raises(ProbeRunnerError, match="exactly two standard mavenCentral"):
         configure_testbed_maven_central_mirror(settings)
+
+
+def test_runtime_probe_runner_installs_and_exercises_bcrypt_abi3_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        native_wheel="/tmp/native/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+        bcrypt_wheel="/tmp/bcrypt/bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl" in code
+    assert "'--abi', 'abi3'" in code
+    assert "wheel_abi = 'abi3'" in code
+    assert "runtime_python[1] >= wheel_interpreter_minor" in code
+    assert "bcrypt.hashpw(password, bcrypt.gensalt(rounds=4))" in code
+    assert "bcrypt.checkpw(password, hashed)" in code
+    assert "bcrypt.checkpw(b'wrong-password', hashed)" in code
+    assert "FROSTWORK_ANDROID_BCRYPT=success" in code
+
+
+def test_runtime_probe_output_requires_bcrypt_install_and_hash_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    runtime = "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success"
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL"):
+        validate_probe_output(runtime, require_wheel_install=True, require_bcrypt=True)
+    validate_probe_output(
+        runtime + "\\nFROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success\\nFROSTWORK_ANDROID_BCRYPT=success",
+        require_wheel_install=True,
+        require_bcrypt=True,
+    )
