@@ -154,6 +154,7 @@ def build_probe_command(
                 "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
                 + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
                 + ("print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); " if wheel_kind == "markupsafe" else "")
+                + ("print('FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success'); " if wheel_kind == "bcrypt" else "")
             )
     if native_extension or native_wheel is not None:
         probe_code += (

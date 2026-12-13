@@ -453,6 +453,7 @@ def test_runtime_probe_runner_installs_and_exercises_bcrypt_abi3_wheel():
     assert "bcrypt.hashpw(password, bcrypt.gensalt(rounds=4))" in code
     assert "bcrypt.checkpw(password, hashed)" in code
     assert "bcrypt.checkpw(b'wrong-password', hashed)" in code
+    assert "FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_BCRYPT=success" in code
 
 
