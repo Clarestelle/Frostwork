@@ -86,10 +86,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip(tmp_path):
     assert "ensurepip.__file__" in code
     assert "pip_bootstrap" in code
     assert "ensurepip.bootstrap" not in code
-    assert "import subprocess" in code
-    assert "subprocess.run([sys.executable, '-m', 'pip'" in code
+    assert "import ensurepip, os, subprocess, sys, zipfile" in code
+    assert "subprocess.run([sys.executable, '-m', 'pip', *pip_arguments]" in code
     assert "pip_environment['PYTHONPATH']" in code
-    assert "pip_main([" not in code
+    assert "if sys.executable else pip_main(pip_arguments)" in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "device_api_level = result['runtime']['android_device_api_level']" in code
@@ -115,10 +115,10 @@ def test_runtime_probe_runner_installs_android_wheel_with_pip_target_tags():
     assert "ensurepip.__file__" in code
     assert "pip_bootstrap" in code
     assert "ensurepip.bootstrap" not in code
-    assert "import subprocess" in code
-    assert "subprocess.run([sys.executable, '-m', 'pip'" in code
+    assert "import ensurepip, os, subprocess, sys, zipfile" in code
+    assert "subprocess.run([sys.executable, '-m', 'pip', *pip_arguments]" in code
     assert "pip_environment['PYTHONPATH']" in code
-    assert "pip_main([" not in code
+    assert "if sys.executable else pip_main(pip_arguments)" in code
     assert "sys.modules['frostwork_android_probe'].__file__" in code
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--python-version', '3.14'" in code
@@ -221,7 +221,7 @@ def test_runtime_probe_runner_can_install_both_android_wheels_in_one_testbed():
         package_wheel="/tmp/pyyaml/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert code.count("pip_main(['install'") == 2
+    assert code.count("pip_arguments = ['install'") == 2
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_PYYAML=success" in code
@@ -341,7 +341,7 @@ def test_runtime_probe_runner_allows_different_android_api_wheel_tags():
         markupsafe_wheel="/tmp/markupsafe/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
     )
     code = command[9]
-    assert code.count("pip_main(['install'") == 2
+    assert code.count("pip_arguments = ['install'") == 2
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--platform', 'android_24_arm64_v8a'" in code
     assert "wheel_api <= device_api_level" in code
