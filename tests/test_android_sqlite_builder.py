@@ -17,7 +17,7 @@ def make_ndk(root: Path, api: int = 29) -> Path:
 
 def make_archive(path: Path, version: str = "3.50.4") -> Path:
     files = {"sqlite3.c": b"/* amalgamation */\n",
-             "sqlite3.h": f'#define SQLITE_VERSION "{version}"\n'.encode() + b"/* API */\n",
+             "sqlite3.h": f'#define SQLITE_VERSION        "{version}"\n'.encode() + b"/* API */\n",
              "sqlite3ext.h": b"/* extension API */\n"}
     with tarfile.open(path, "w:gz") as archive:
         for name, payload in files.items():

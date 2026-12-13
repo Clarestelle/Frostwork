@@ -27,7 +27,7 @@ def _find_sqlite_source(root: Path) -> Path:
                                f"found {len(candidates)}")
     source = candidates[0]
     header = (source / "sqlite3.h").read_text(encoding="utf-8", errors="replace")
-    match = re.search(r'^#define SQLITE_VERSION "([^"]+)"', header, re.MULTILINE)
+    match = re.search(r'^#define\s+SQLITE_VERSION\s+"([^"]+)"', header, re.MULTILINE)
     if not match or match.group(1) != SQLITE_VERSION:
         actual = match.group(1) if match else "unknown"
         raise SqliteBuildError(f"SQLite amalgamation version mismatch: expected {SQLITE_VERSION}, got {actual}")
