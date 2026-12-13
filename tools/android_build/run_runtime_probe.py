@@ -134,10 +134,14 @@ def build_probe_command(
             "pip_environment = os.environ.copy(); "
             "pip_environment['PYTHONPATH'] = pip_bootstrap + (os.pathsep + pip_environment['PYTHONPATH'] if pip_environment.get('PYTHONPATH') else ''); "
         )
+        pip_platforms = sorted({match.group(3) for _, match, _ in selected_wheels})
+        pip_abis = sorted({match.group(2) for _, match, _ in selected_wheels})
+        probe_code += (
+            "wheel_paths = []; "
+        )
         for wheel_kind, wheel_match, wheel_filename in selected_wheels:
             wheel_platform = wheel_match.group(3)
             probe_code += (
-                "wheel_path = os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + "); "
                 "wheel_api = int(" + repr(wheel_platform) + ".split('_')[1]); "
                 "assert wheel_api <= device_api_level, f'wheel requires Android API {wheel_api}, device API is {device_api_level}'; "
                 "runtime_python = tuple(sys.version_info[:2]); "
@@ -148,18 +152,29 @@ def build_probe_command(
                 "supported_tags = set(cpython_tags(python_version=runtime_python, abis=(wheel_abi,), platforms=supported_platforms)); "
                 "_, _, _, wheel_tags = parse_wheel_filename(" + repr(wheel_filename) + "); "
                 "assert not wheel_tags.isdisjoint(supported_tags), f'incompatible Android wheel tags: {wheel_tags}'; "
-                "from pip._internal.cli.main import main as pip_main; "
-                "pip_arguments = ['install', '--no-index', '--no-deps', "
-                "'--platform', " + repr(wheel_platform) + ", '--python-version', "
-                + repr(python_version) + ", '--implementation', 'cp', '--abi', "
-                + repr(wheel_match.group(2)) + ", '--target', probe_site, wheel_path]; "
-                "pip_status = subprocess.run([sys.executable, '-m', 'pip', *pip_arguments], env=pip_environment, check=False).returncode if sys.executable else pip_main(pip_arguments); "
-                "assert pip_status == 0, 'pip install failed for " + wheel_kind + ": ' + str(pip_status); "
-                "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
-                + ("print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); " if wheel_kind == "package" else "")
-                + ("print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); " if wheel_kind == "markupsafe" else "")
-                + ("print('FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success'); " if wheel_kind == "bcrypt" else "")
+                "wheel_paths.append(os.path.join(probe_site, '.wheelhouse', " + repr(wheel_filename) + ")); "
             )
+        probe_code += (
+            "from pip._internal.cli.main import main as pip_main; "
+            "pip_arguments = ['install', '--no-index', '--no-deps', "
+            "'--python-version', " + repr(python_version) + ", '--implementation', 'cp', '--target', probe_site]; "
+        )
+        for platform in pip_platforms:
+            probe_code += "pip_arguments.extend(['--platform', " + repr(platform) + "]); "
+        for abi in pip_abis:
+            probe_code += "pip_arguments.extend(['--abi', " + repr(abi) + "]); "
+        probe_code += (
+            "pip_arguments.extend(wheel_paths); "
+            "pip_status = subprocess.run([sys.executable, '-m', 'pip', *pip_arguments], env=pip_environment, check=False).returncode if sys.executable else pip_main(pip_arguments); "
+            "assert pip_status == 0, 'pip install failed for Android wheel batch: ' + str(pip_status); "
+            "print('FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success'); "
+        )
+        if any(kind == "package" for kind, _, _ in selected_wheels):
+            probe_code += "print('FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success'); "
+        if any(kind == "markupsafe" for kind, _, _ in selected_wheels):
+            probe_code += "print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); "
+        if any(kind == "bcrypt" for kind, _, _ in selected_wheels):
+            probe_code += "print('FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success'); "
     if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "

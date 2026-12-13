@@ -221,7 +221,7 @@ def test_runtime_probe_runner_can_install_both_android_wheels_in_one_testbed():
         package_wheel="/tmp/pyyaml/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
     )
     code = command[9]
-    assert code.count("pip_arguments = ['install'") == 2
+    assert code.count("pip_arguments = ['install'") == 1
     assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success" in code
     assert "FROSTWORK_ANDROID_PYYAML=success" in code
@@ -341,7 +341,8 @@ def test_runtime_probe_runner_allows_different_android_api_wheel_tags():
         markupsafe_wheel="/tmp/markupsafe/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
     )
     code = command[9]
-    assert code.count("pip_arguments = ['install'") == 2
+    assert code.count("pip_arguments = ['install'") == 1
+    assert code.count("pip_arguments.extend(wheel_paths)") == 1
     assert "'--platform', 'android_29_arm64_v8a'" in code
     assert "'--platform', 'android_24_arm64_v8a'" in code
     assert "wheel_api <= device_api_level" in code
@@ -443,6 +444,29 @@ def test_runtime_probe_runner_rejects_unexpected_gradle_repository_layout(tmp_pa
         configure_testbed_maven_central_mirror(settings)
 
 
+def test_runtime_probe_runner_batches_all_android_wheels_into_one_pip_invocation():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        native_wheel="/tmp/native/frostwork_native_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+        package_wheel="/tmp/pyyaml/pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
+        markupsafe_wheel="/tmp/markupsafe/markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
+        pyo3_wheel="/tmp/pyo3/frostwork_pyo3_probe-0.1.0-cp314-cp314-android_29_arm64_v8a.whl",
+        bcrypt_wheel="/tmp/bcrypt/bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert code.count("pip_arguments = ['install'") == 1
+    assert code.count("pip_status = subprocess.run") == 1
+    assert code.count("pip_arguments.extend(wheel_paths)") == 1
+    assert "'--platform', 'android_24_arm64_v8a'" in code
+    assert "'--platform', 'android_29_arm64_v8a'" in code
+    assert "'--abi', 'abi3'" in code
+    assert "'--abi', 'cp314'" in code
+    assert "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success" in code
+
+
 def test_runtime_probe_runner_installs_and_exercises_bcrypt_abi3_wheel():
     command = build_probe_command(
         "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
@@ -452,6 +476,7 @@ def test_runtime_probe_runner_installs_and_exercises_bcrypt_abi3_wheel():
     code = command[9]
     assert "bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl" in code
     assert "'--abi', 'abi3'" in code
+    assert "'--abi', 'cp314'" in code
     assert "wheel_abi = 'abi3'" in code
     assert "runtime_python[1] >= wheel_interpreter_minor" in code
     assert "bcrypt.hashpw(password, bcrypt.gensalt(rounds=4))" in code
