@@ -13,6 +13,7 @@ from pathlib import Path
 from .audit_native_elf import ElfAuditError, audit_native_elf
 from .build_native_probe import _dependency_closure, _run_readelf, NativeBuildError
 from .build_native_probe_wheel import validate_native_probe_wheel
+from .pep517_runner import Pep517WheelBuildError, build_isolated_pep517_wheel
 from .pep517_android import (
     AndroidPep517EnvironmentError,
     create_android_pep517_environment,
@@ -48,22 +49,22 @@ def build_pep517_probe(*, prefix: str | Path, ndk: str | Path,
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-pep517-") as temporary:
         wheelhouse = Path(temporary) / "wheelhouse"
-        wheelhouse.mkdir()
-        command = [
-            sys.executable, "-m", "pip", "wheel", "--no-deps",
-            "--wheel-dir", str(wheelhouse), str(project),
-        ]
-        subprocess.run(command, env=toolchain.environment, check=True, text=True)
-        wheels = list(wheelhouse.glob("*.whl"))
+        try:
+            wheel = build_isolated_pep517_wheel(
+                project=project,
+                wheelhouse=wheelhouse,
+                environment=toolchain.environment,
+            )
+        except Pep517WheelBuildError as exc:
+            raise NativeBuildError(str(exc)) from exc
         expected_wheel = (
             f"frostwork_native_probe-0.1.0-cp{python_minor.replace('.', '')}-"
             f"cp{python_minor.replace('.', '')}-android_{api}_arm64_v8a.whl"
         )
-        if len(wheels) != 1 or wheels[0].name != expected_wheel:
+        if wheel.name != expected_wheel:
             raise NativeBuildError(
-                f"PEP 517 backend produced unexpected wheel(s): {[p.name for p in wheels]}"
+                f"PEP 517 backend produced unexpected wheel: {wheel.name}"
             )
-        wheel = wheels[0]
         validate_native_probe_wheel(
             wheel, python_minor=python_minor, platform_tag=f"android_{api}_arm64_v8a"
         )

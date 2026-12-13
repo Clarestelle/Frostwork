@@ -88,21 +88,23 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="frostwork-pyo3-maturin-") as temporary:
         wheelhouse = Path(temporary) / "wheelhouse"
-        wheelhouse.mkdir()
-        command = [sys.executable, "-m", "pip", "wheel", "--no-deps",
-                   "--wheel-dir", str(wheelhouse), str(project)]
-        subprocess.run(command, env=env, check=True, text=True)
-        wheels = list(wheelhouse.glob("*.whl"))
+        try:
+            wheel = build_isolated_pep517_wheel(
+                project=project,
+                wheelhouse=wheelhouse,
+                environment=env,
+            )
+        except Pep517WheelBuildError as exc:
+            raise NativeBuildError(str(exc)) from exc
         abi = python_minor.replace(".", "")
         expected_wheel = (f"frostwork_pyo3_probe-0.1.0-cp{abi}-cp{abi}-"
                           f"android_{api}_arm64_v8a.whl")
-        if len(wheels) != 1 or wheels[0].name != expected_wheel:
+        if wheel.name != expected_wheel:
             raise NativeBuildError(
-                f"Maturin produced unexpected wheel(s); expected {expected_wheel}, "
-                f"got {[path.name for path in wheels]}"
+                f"Maturin produced unexpected wheel; expected {expected_wheel}, "
+                f"got {wheel.name}"
             )
 
-        wheel = wheels[0]
         with zipfile.ZipFile(wheel) as archive:
             metadata_files = [name for name in archive.namelist()
                               if name.endswith(".dist-info/WHEEL")]

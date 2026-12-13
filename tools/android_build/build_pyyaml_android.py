@@ -6,6 +6,7 @@ from .audit_native_elf import ElfAuditError, audit_native_elf
 from .build_native_probe import NativeBuildError, _dependency_closure, _run_readelf
 from .source_artifacts import safe_extract_source_tarball
 from .pep517_android import AndroidPep517EnvironmentError, create_android_pep517_environment
+from .pep517_runner import Pep517WheelBuildError, build_isolated_pep517_wheel
 
 PYYAML_VERSION = "6.0.4"
 PYYAML_SHA256 = "e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a"
@@ -186,12 +187,22 @@ def build_pyyaml(*, prefix, ndk, python_minor, api, pyyaml_archive, libyaml_arch
         config = {"include_dirs":[str(prefix/"include"/f"python{python_minor}"), str(prefix/"include")],
                   "library_dirs":[str(prefix/"lib")],
                   "libraries":[f"python{python_minor}"]}
-        raw = root/"wheels"; raw.mkdir()
-        _run([sys.executable,"-m","pip","wheel","--no-deps","--wheel-dir",str(raw),
-              "--config-settings","pyyaml_build_config="+json.dumps(config,separators=(",",":")),str(pr[0])], env)
-        wheels = list(raw.glob("pyyaml-6.0.4-*.whl"))
-        if len(wheels)!=1: raise NativeBuildError(f"expected one PyYAML wheel, got {[p.name for p in wheels]}")
-        wheel, extension = retag_wheel(wheels[0],python_minor,api)
+        raw = root/"wheels"
+        try:
+            upstream_wheel = build_isolated_pep517_wheel(
+                project=pr[0],
+                wheelhouse=raw,
+                environment=env,
+                pip_args=(
+                    "--config-settings",
+                    "pyyaml_build_config=" + json.dumps(config, separators=(",", ":")),
+                ),
+            )
+        except Pep517WheelBuildError as exc:
+            raise NativeBuildError(str(exc)) from exc
+        if not upstream_wheel.name.startswith("pyyaml-6.0.4-"):
+            raise NativeBuildError(f"unexpected PyYAML wheel: {upstream_wheel.name}")
+        wheel, extension = retag_wheel(upstream_wheel,python_minor,api)
         with zipfile.ZipFile(wheel) as z: data=z.read(extension)
         elf=root/Path(extension).name; elf.write_bytes(data)
         dynamic=_run_readelf(readelf,"-d","-W",target=elf)
