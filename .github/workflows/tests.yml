@@ -213,6 +213,22 @@ jobs:
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
             --api 29
+      - name: Download and build pinned libffi Android ARM64 dependency
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from tools.android_build.source_artifacts import download_verified_source
+          from tools.android_build.source_matrix import load_source_matrix
+          matrix = load_source_matrix("toolchains/android-arm64-cpython-source-matrix.json")
+          dependency = next(item for item in matrix["source_dependencies"] if item["name"] == "libffi")
+          download_verified_source(dependency["url"], dependency["sha256"], Path("/tmp") / dependency["archive"])
+          PY
+          python -m tools.android_build.build_libffi_android \
+            --source-archive /tmp/libffi-3.4.4.tar.gz \
+            --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
+            --prefix "$RUNNER_TEMP/android-native-prefix" \
+            --api 29
       - name: Build isolated third-party Android wheel through PEP 517
         run: |
           set -euo pipefail
@@ -315,7 +331,7 @@ jobs:
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
-        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_pyo3_maturin_builder.py tests/test_android_bcrypt_builder.py tests/test_android_bzip2_builder.py tests/test_android_xz_builder.py tests/test_android_source_artifacts.py
+        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_pyo3_maturin_builder.py tests/test_android_bcrypt_builder.py tests/test_android_bzip2_builder.py tests/test_android_xz_builder.py tests/test_android_libffi_builder.py tests/test_android_source_artifacts.py
 
   package:
     needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat, android-native-baseline]
