@@ -13,6 +13,10 @@ from pathlib import Path
 from .audit_native_elf import ElfAuditError, audit_native_elf
 from .build_native_probe import _dependency_closure, _run_readelf, NativeBuildError
 from .rust_android_env import rust_android_environment
+from .pep517_android import (
+    AndroidPep517EnvironmentError,
+    create_android_pep517_environment,
+)
 
 
 def append_extension_soname_rustflag(env: dict[str, str], extension_filename: str) -> None:
@@ -30,31 +34,42 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
                              python_minor: str, api: int, extension_suffix: str,
                              project: str | Path, output_dir: str | Path) -> Path:
     """Cross-build the PyO3 fixture using an isolated Maturin PEP 517 build."""
-    if not re.fullmatch(r"3\.(14|15)", python_minor):
-        raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
-    if api != 29:
-        raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
-    if extension_suffix != expected_suffix:
-        raise NativeBuildError("extension suffix does not match the target Android CPython ABI")
-    if f"{sys.version_info.major}.{sys.version_info.minor}" != python_minor:
-        raise NativeBuildError("PEP 517 build host Python must match the target CPython minor")
-
     prefix, ndk = Path(prefix).resolve(), Path(ndk).resolve()
     project, output_dir = Path(project).resolve(), Path(output_dir).resolve()
-    include_dir = prefix / "include" / f"python{python_minor}"
-    lib_dir = prefix / "lib"
-    libpython = lib_dir / f"libpython{python_minor}.so"
-    prebuilt = ndk / "toolchains" / "llvm" / "prebuilt" / "linux-x86_64"
-    readelf = prebuilt / "bin" / "llvm-readelf"
-    required = (include_dir / "Python.h", libpython, prebuilt / "sysroot", readelf,
-                project / "pyproject.toml", project / "Cargo.toml", project / "src" / "lib.rs")
-    missing = [str(path) for path in required if not path.exists()]
-    if missing:
-        raise NativeBuildError("required PyO3/Maturin build input is missing: " + ", ".join(missing))
-
     try:
-        env = rust_android_environment(ndk=ndk, prefix=prefix,
-                                       python_minor=python_minor, api=api)
+        toolchain = create_android_pep517_environment(
+            prefix=prefix,
+            ndk=ndk,
+            python_minor=python_minor,
+            api=api,
+            extension_suffix=extension_suffix,
+        )
+    except AndroidPep517EnvironmentError as exc:
+        raise NativeBuildError(str(exc)) from exc
+
+    required = (
+        project / "pyproject.toml",
+        project / "Cargo.toml",
+        project / "src" / "lib.rs",
+    )
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise NativeBuildError(
+            "required PyO3/Maturin build input is missing: " + ", ".join(missing)
+        )
+
+    lib_dir = toolchain.lib_dir
+    libpython = toolchain.libpython
+    readelf = toolchain.readelf
+    sysroot = toolchain.sysroot
+    try:
+        env = rust_android_environment(
+            ndk=ndk,
+            prefix=prefix,
+            python_minor=python_minor,
+            api=api,
+            base_env=toolchain.environment,
+        )
     except ValueError as exc:
         raise NativeBuildError(str(exc)) from exc
     env.update({
@@ -109,7 +124,7 @@ def build_pyo3_maturin_probe(*, prefix: str | Path, ndk: str | Path,
         needed = re.findall(r"\(NEEDED\).*?Shared library: \[([^\]]+)\]", dynamic)
         dependency_symbols = _dependency_closure(
             readelf=readelf, libpython=libpython, lib_dir=lib_dir,
-            ndk_sysroot=prebuilt / "sysroot", api=api, initial_needed=needed)
+            ndk_sysroot=sysroot, api=api, initial_needed=needed)
         try:
             report = audit_native_elf(
                 elf_data=extension_data, dynamic=dynamic, dynamic_symbols=symbols,
