@@ -236,6 +236,40 @@ def test_runtime_probe_runner_retries_only_transient_infrastructure_failures():
     assert delays == [5]
 
 
+def test_runtime_probe_runner_retries_zero_exit_without_required_proof_markers():
+    from types import SimpleNamespace
+    from tools.android_build.run_runtime_probe import run_testbed_with_retries
+
+    attempts, delays = [], []
+
+    def fake_run(*args, **kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            # Some managed-device failures surface during teardown, after the
+            # test command has returned zero but before it emits any proof.
+            return SimpleNamespace(returncode=0, stdout="")
+        return SimpleNamespace(
+            returncode=0,
+            stdout="FROSTWORK_ANDROID_RUNTIME_PROBE={}\\n"
+                   "FROSTWORK_ANDROID_PYO3_EXTENSION=success",
+        )
+
+    result = run_testbed_with_retries(
+        ["android.py", "test"],
+        cwd="/tmp",
+        required_markers=(
+            "FROSTWORK_ANDROID_RUNTIME_PROBE=",
+            "FROSTWORK_ANDROID_PYO3_EXTENSION=success",
+        ),
+        run=fake_run,
+        sleep=delays.append,
+    )
+    assert result.returncode == 0
+    assert "FROSTWORK_ANDROID_PYO3_EXTENSION=success" in result.stdout
+    assert len(attempts) == 2
+    assert delays == [5]
+
+
 def test_runtime_probe_runner_does_not_retry_real_build_or_test_failures():
     from types import SimpleNamespace
     from tools.android_build.run_runtime_probe import run_testbed_with_retries

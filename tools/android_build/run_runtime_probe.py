@@ -185,6 +185,35 @@ def build_probe_command(
     ]
 
 
+def required_probe_markers(
+    *,
+    require_native_extension: bool = False,
+    require_wheel_install: bool = False,
+    require_pyyaml: bool = False,
+    require_markupsafe: bool = False,
+    require_pyo3: bool = False,
+) -> tuple[str, ...]:
+    """Return every proof marker required for the selected Android runtime checks."""
+    required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
+    if require_wheel_install:
+        required.append("FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success")
+    if require_native_extension:
+        required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
+    if require_pyyaml:
+        required.extend((
+            "FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success",
+            "FROSTWORK_ANDROID_PYYAML=success",
+        ))
+    if require_markupsafe:
+        required.extend((
+            "FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success",
+            "FROSTWORK_ANDROID_MARKUPSAFE=success",
+        ))
+    if require_pyo3:
+        required.append("FROSTWORK_ANDROID_PYO3_EXTENSION=success")
+    return tuple(required)
+
+
 def validate_probe_output(
     output: str,
     *,
@@ -195,19 +224,13 @@ def validate_probe_output(
     require_pyo3: bool = False,
 ) -> None:
     """Fail closed unless the Android testbed emitted every requested proof marker."""
-    required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
-    if require_wheel_install:
-        required.append("FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success")
-    if require_native_extension:
-        required.append("FROSTWORK_ANDROID_NATIVE_EXTENSION=")
-    if require_pyyaml:
-        required.append("FROSTWORK_ANDROID_PYYAML_PIP_INSTALL=success")
-        required.append("FROSTWORK_ANDROID_PYYAML=success")
-    if require_markupsafe:
-        required.append("FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success")
-        required.append("FROSTWORK_ANDROID_MARKUPSAFE=success")
-    if require_pyo3:
-        required.append("FROSTWORK_ANDROID_PYO3_EXTENSION=success")
+    required = required_probe_markers(
+        require_native_extension=require_native_extension,
+        require_wheel_install=require_wheel_install,
+        require_pyyaml=require_pyyaml,
+        require_markupsafe=require_markupsafe,
+        require_pyo3=require_pyo3,
+    )
     missing = [marker for marker in required if marker not in output]
     if missing:
         raise ProbeRunnerError(
@@ -227,20 +250,32 @@ def is_transient_testbed_failure(output: str) -> bool:
 
 def run_testbed_with_retries(
     command: list[str], *, cwd: str | Path, max_attempts: int = 3,
+    required_markers: tuple[str, ...] = (),
     run=subprocess.run, sleep=time.sleep,
 ):
-    """Retry only known transient Maven throttling or emulator transport failures."""
+    """Retry transient transport errors and zero-exit runs missing runtime proof."""
     for attempt in range(max_attempts):
         completed = run(command, cwd=cwd, check=False,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         output = completed.stdout or ""
         if output:
             print(output, end="" if output.endswith("\\n") else "\\n")
-        if completed.returncode == 0 or not is_transient_testbed_failure(output):
+        missing = [marker for marker in required_markers if marker not in output]
+        missing_proof = completed.returncode == 0 and bool(missing)
+        if completed.returncode == 0 and not missing:
+            return completed
+        if not missing_proof and not is_transient_testbed_failure(output):
             return completed
         if attempt + 1 < max_attempts:
             delay = 5 * (2 ** attempt)
-            print(f"Transient Android testbed infrastructure failure (attempt {attempt + 1}/{max_attempts}); retrying in {delay}s.")
+            reason = (
+                "missing runtime proof marker(s): " + ", ".join(missing)
+                if missing_proof else "transient Android testbed infrastructure failure"
+            )
+            print(
+                f"{reason} (attempt {attempt + 1}/{max_attempts}); "
+                f"retrying in {delay}s."
+            )
             sleep(delay)
     return completed
 
@@ -298,7 +333,16 @@ def run_runtime_probe(
             if not selected_path.is_file() or selected_path.suffix != ".whl":
                 raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {selected_path}")
             shutil.copy2(selected_path, wheelhouse / selected_path.name)
-    completed = run_testbed_with_retries(command, cwd=release_root)
+    required_markers = required_probe_markers(
+        require_native_extension=native_extension_path is not None or native_wheel_path is not None,
+        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None,
+        require_pyyaml=package_wheel_path is not None,
+        require_markupsafe=markupsafe_wheel_path is not None,
+        require_pyo3=pyo3_wheel_path is not None,
+    )
+    completed = run_testbed_with_retries(
+        command, cwd=release_root, required_markers=required_markers
+    )
     output = completed.stdout or ""
     if completed.returncode != 0:
         raise subprocess.CalledProcessError(
