@@ -97,9 +97,12 @@ def test_bcrypt_wheel_normalizes_host_qualified_abi3_member_and_record(tmp_path)
         [record_name, "", ""],
     ]
     record_buffer = io.StringIO(newline="")
-    csv.writer(record_buffer, lineterminator="\\n").writerows(rows)
+    csv.writer(record_buffer, lineterminator="\n").writerows(rows)
+    extension_info = zipfile.ZipInfo(extension_name)
+    extension_info.create_system = 3
+    extension_info.external_attr = 0o100755 << 16
     with zipfile.ZipFile(wheel, "w") as archive:
-        archive.writestr(extension_name, extension_data)
+        archive.writestr(extension_info, extension_data)
         archive.writestr(record_name, record_buffer.getvalue())
 
     normalize_bcrypt_abi3_extension(wheel)
@@ -108,7 +111,13 @@ def test_bcrypt_wheel_normalizes_host_qualified_abi3_member_and_record(tmp_path)
         assert "bcrypt/_bcrypt.abi3.so" in archive.namelist()
         assert extension_name not in archive.namelist()
         assert archive.read("bcrypt/_bcrypt.abi3.so") == extension_data
-        updated_rows = list(csv.reader(io.StringIO(archive.read(record_name).decode())))
+        normalized_info = archive.getinfo("bcrypt/_bcrypt.abi3.so")
+        assert normalized_info.create_system == 3
+        assert normalized_info.external_attr == 0o100755 << 16
+        record_data = archive.read(record_name)
+        assert record_data.endswith(b"\\n")
+        assert b"\\\\n" not in record_data
+        updated_rows = list(csv.reader(io.StringIO(record_data.decode())))
     extension_row = next(row for row in updated_rows if row[0] == "bcrypt/_bcrypt.abi3.so")
     expected_digest = base64.urlsafe_b64encode(
         hashlib.sha256(extension_data).digest()

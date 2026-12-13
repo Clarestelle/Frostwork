@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import csv
 import hashlib
 import io
@@ -100,7 +101,7 @@ def normalize_bcrypt_abi3_extension(wheel: str | Path) -> None:
                 f"bcrypt wheel RECORD does not contain extension member {old_name!r}"
             )
         record_buffer = io.StringIO(newline="")
-        writer = csv.writer(record_buffer, lineterminator="\\n")
+        writer = csv.writer(record_buffer, lineterminator="\n")
         writer.writerows(rows)
         record_data = record_buffer.getvalue().encode("utf-8")
 
@@ -109,11 +110,9 @@ def normalize_bcrypt_abi3_extension(wheel: str | Path) -> None:
             with zipfile.ZipFile(temporary, "w") as destination:
                 for info in source.infolist():
                     if info.filename == old_name:
-                        destination.writestr(
-                            zipfile.ZipInfo(portable, date_time=info.date_time),
-                            extension_data,
-                            compress_type=info.compress_type,
-                        )
+                        portable_info = copy.copy(info)
+                        portable_info.filename = portable
+                        destination.writestr(portable_info, extension_data)
                     elif info.filename == record_name:
                         destination.writestr(
                             info, record_data, compress_type=info.compress_type
