@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -13,6 +12,7 @@ from pathlib import Path
 from .audit_native_elf import ElfAuditError, audit_native_elf
 from .build_native_probe import _dependency_closure, _run_readelf, NativeBuildError
 from .rust_android_env import rust_android_environment
+from .pep517_runner import Pep517WheelBuildError, build_isolated_pep517_wheel
 from .pep517_android import (
     AndroidPep517EnvironmentError,
     create_android_pep517_environment,
