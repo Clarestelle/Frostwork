@@ -79,3 +79,8 @@ The Android native matrix now preserves the runtime-ready package wheels after t
 The controlled C++17 and PyO3 probe wheels remain test-only and are deliberately excluded from the distributable wheelhouse. Each wheelhouse includes `wheelhouse-manifest.json`, recording the wheel filenames, package metadata, Android/CPython tags, native extension paths, SHA-256 digests, official CPython runtime archive digest, NDK revision, target API, and source commit.
 
 The aggregate `Frostwork-Android-0.3.1+android` workflow artifact includes both per-version wheelhouses under `android-native/`, alongside the pure-Python package wheels and local-only dependency alias. These CI artifacts are validated build outputs, not physical ARM64 device certification or an automatic package-index publication.
+
+
+## Aggregated Android wheel index
+
+The package job validates both downloaded wheelhouse manifests and their wheel files, then writes `dist/android-native/index.json` before uploading the aggregate artifact. The index is deterministic and records each CPython target, runtime archive digest, Android ABI/API, NDK provenance, wheel path, package/version, compatibility tags, native extension paths, size, and SHA-256. A mismatched source commit, missing wheel, unsupported platform/ABI tag, or changed wheel digest fails the package job. This index is a machine-readable contract inside the CI artifact; it is not yet a public package feed or a DroidPy runtime download endpoint.
