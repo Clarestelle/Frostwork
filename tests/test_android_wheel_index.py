@@ -103,7 +103,10 @@ def test_rejects_wheel_hash_mismatch(tmp_path):
     root = tmp_path / "android-native"
     manifest = _write_wheelhouse(root)
     wheel = next(manifest.parent.glob("*.whl"))
-    wheel.write_bytes(wheel.read_bytes() + b"tampered")
+    original = wheel.read_bytes()
+    tampered = original[:-1] + bytes([original[-1] ^ 0x01])
+    wheel.write_bytes(tampered)
+    assert wheel.stat().st_size == len(original)
 
     with pytest.raises(WheelIndexError, match="SHA-256"):
         build_android_wheel_index(
