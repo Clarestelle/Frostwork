@@ -363,7 +363,26 @@ jobs:
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
-        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_pyo3_maturin_builder.py tests/test_android_bcrypt_builder.py tests/test_android_bzip2_builder.py tests/test_android_xz_builder.py tests/test_android_libffi_builder.py tests/test_android_source_artifacts.py
+        run: python -m pytest -q tests/test_android_build_manifest.py tests/test_android_runtime_probe.py tests/test_android_runtime_probe_runner.py tests/test_android_native_probe_builder.py tests/test_android_native_probe_wheel.py tests/test_android_native_elf_audit.py tests/test_android_pep517_probe_builder.py tests/test_android_pyyaml_builder.py tests/test_android_pyo3_maturin_builder.py tests/test_android_bcrypt_builder.py tests/test_android_bzip2_builder.py tests/test_android_xz_builder.py tests/test_android_libffi_builder.py tests/test_android_source_artifacts.py tests/test_android_wheelhouse_manifest.py
+      - name: Assemble audited Android wheelhouse with ABI provenance
+        run: |
+          python -m tools.android_build.collect_android_wheelhouse \
+            --built-wheel "$PYYAML_ANDROID_WHEEL" \
+            --built-wheel "$BCRYPT_ANDROID_WHEEL" \
+            --upstream-wheel "$MARKUPSAFE_ANDROID_WHEEL" \
+            --output-dir "$RUNNER_TEMP/android-wheelhouse" \
+            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --runtime-lock "${{ matrix.lock }}" \
+            --runtime-archive "${{ matrix.archive }}" \
+            --ndk-revision 30.0.16248370 \
+            --source-commit "$GITHUB_SHA"
+      - name: Upload verified Android ARM64 wheelhouse
+        uses: actions/upload-artifact@v4
+        with:
+          name: Frostwork-Android-Wheels-cp${{ matrix.python-minor }}-api29-arm64-v8a
+          path: ${{ runner.temp }}/android-wheelhouse/
+          if-no-files-found: error
+          retention-days: 30
 
   package:
     needs: [test, w3lib-compat, scrapy-compat, extended-crawler, droidpy-seed-compat, android-native-baseline]
@@ -380,6 +399,11 @@ jobs:
       - run: python -m pip install build
       - run: python -m build --wheel --sdist
       - run: python setup_android_alias.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Frostwork-Android-Wheels-*
+          path: dist/android-native
+          merge-multiple: false
       - uses: actions/upload-artifact@v4
         with:
           name: Frostwork-Android-${{ steps.package-version.outputs.version }}
@@ -387,3 +411,5 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             dist/android-alias/*.whl
+            dist/android-native/**
+          if-no-files-found: error

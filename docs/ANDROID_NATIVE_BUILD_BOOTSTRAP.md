@@ -67,3 +67,15 @@ This remains an initial controlled proof, not yet a general cross-compilation ad
 ## First upstream PyPI native package: PyYAML
 
 Frostwork now has a source-build recipe for PyYAML 6.0.4 and LibYAML 0.2.6. It compiles LibYAML into a static Android ARM64 archive, then invokes the upstream custom PEP 517 backend in an isolated environment. The resulting wheel is retagged only after cross-compilation, its RECORD is regenerated, and its extension must pass the ELF dependency/symbol audit. The PyYAML source sdist has no PyPI provenance metadata; the recipe pins its exact SHA-256 and documents that limitation. The build remains unverified until CI and Android testbed installation succeed.
+
+## CI wheelhouse artifacts
+
+The Android native matrix now preserves the runtime-ready package wheels after the managed Android testbed has installed and exercised them. Each CPython job uploads a separate `Frostwork-Android-Wheels-cp3.14-api29-arm64-v8a` or `Frostwork-Android-Wheels-cp3.15-api29-arm64-v8a` artifact containing:
+
+- PyYAML 6.0.4, built from its pinned upstream source and LibYAML dependency.
+- bcrypt 5.1.0, built from its pinned upstream source through setuptools-rust.
+- MarkupSafe 3.0.4, downloaded as an official PyPI Android ARM64 wheel and hash-verified.
+
+The controlled C++17 and PyO3 probe wheels remain test-only and are deliberately excluded from the distributable wheelhouse. Each wheelhouse includes `wheelhouse-manifest.json`, recording the wheel filenames, package metadata, Android/CPython tags, native extension paths, SHA-256 digests, official CPython runtime archive digest, NDK revision, target API, and source commit.
+
+The aggregate `Frostwork-Android-0.3.1+android` workflow artifact includes both per-version wheelhouses under `android-native/`, alongside the pure-Python package wheels and local-only dependency alias. These CI artifacts are validated build outputs, not physical ARM64 device certification or an automatic package-index publication.
