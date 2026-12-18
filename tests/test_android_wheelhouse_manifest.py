@@ -127,14 +127,14 @@ def test_collects_pinned_universal_python_wheel_without_native_extensions(tmp_pa
     with zipfile.ZipFile(pure, "w") as archive:
         archive.writestr(
             "certifi-2026.10.19.dist-info/WHEEL",
-            "Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
         )
         archive.writestr(
             "certifi-2026.10.19.dist-info/METADATA",
-            "Metadata-Version: 2.1\\nName: certifi\\nVersion: 2026.10.19\\n\\n",
+            "Metadata-Version: 2.1\nName: certifi\nVersion: 2026.10.19\n\n",
         )
         archive.writestr("certifi-2026.10.19.dist-info/RECORD", "")
-        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\\n")
+        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\n")
 
     manifest_path = collect_android_wheelhouse(
         built_wheels=[], upstream_wheels=[pure],
@@ -155,11 +155,11 @@ def test_rejects_universal_wheel_that_contains_native_extensions(tmp_path):
     with zipfile.ZipFile(pure, "w") as archive:
         archive.writestr(
             "certifi-2026.10.19.dist-info/WHEEL",
-            "Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
         )
         archive.writestr(
             "certifi-2026.10.19.dist-info/METADATA",
-            "Metadata-Version: 2.1\\nName: certifi\\nVersion: 2026.10.19\\n\\n",
+            "Metadata-Version: 2.1\nName: certifi\nVersion: 2026.10.19\n\n",
         )
         archive.writestr("certifi-2026.10.19.dist-info/RECORD", "")
         archive.writestr("certifi/_native.so", b"not allowed")

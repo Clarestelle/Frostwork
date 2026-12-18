@@ -69,7 +69,7 @@ def _wheel_metadata(path: Path, *, python_minor: str, api: int) -> dict[str, obj
                 raise WheelhouseError(f"invalid universal Python wheel tag {tag!r} in {path.name}")
             parsed_tags.add(tag)
             continue
-        platform_match = re.fullmatch(r"android_(\\d+)_arm64_v8a", platform_tag)
+        platform_match = re.fullmatch(r"android_(\d+)_arm64_v8a", platform_tag)
         if not platform_match:
             raise WheelhouseError(
                 f"wheel is not an Android ARM64 wheel: {path.name} ({platform_tag})"
