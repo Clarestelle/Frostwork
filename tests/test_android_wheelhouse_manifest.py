@@ -121,6 +121,57 @@ def test_rejects_incompatible_wheel_tags(tmp_path, tag, message):
         )
 
 
+def test_collects_pinned_universal_python_wheel_without_native_extensions(tmp_path):
+    runtime, lock = _inputs(tmp_path)
+    pure = tmp_path / "certifi-2026.10.19-py3-none-any.whl"
+    with zipfile.ZipFile(pure, "w") as archive:
+        archive.writestr(
+            "certifi-2026.10.19.dist-info/WHEEL",
+            "Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",
+        )
+        archive.writestr(
+            "certifi-2026.10.19.dist-info/METADATA",
+            "Metadata-Version: 2.1\\nName: certifi\\nVersion: 2026.10.19\\n\\n",
+        )
+        archive.writestr("certifi-2026.10.19.dist-info/RECORD", "")
+        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\\n")
+
+    manifest_path = collect_android_wheelhouse(
+        built_wheels=[], upstream_wheels=[pure],
+        output_dir=tmp_path / "wheelhouse", python_minor="3.14",
+        api=29, runtime_lock=lock, runtime_archive=runtime,
+        ndk_revision="30.0.16248370",
+    )
+    wheel = json.loads(manifest_path.read_text(encoding="utf-8"))["wheels"][0]
+    assert wheel["name"] == "certifi"
+    assert wheel["version"] == "2026.10.19"
+    assert wheel["tags"] == ["py3-none-any"]
+    assert wheel["native_extensions"] == []
+
+
+def test_rejects_universal_wheel_that_contains_native_extensions(tmp_path):
+    runtime, lock = _inputs(tmp_path)
+    pure = tmp_path / "certifi-2026.10.19-py3-none-any.whl"
+    with zipfile.ZipFile(pure, "w") as archive:
+        archive.writestr(
+            "certifi-2026.10.19.dist-info/WHEEL",
+            "Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",
+        )
+        archive.writestr(
+            "certifi-2026.10.19.dist-info/METADATA",
+            "Metadata-Version: 2.1\\nName: certifi\\nVersion: 2026.10.19\\n\\n",
+        )
+        archive.writestr("certifi-2026.10.19.dist-info/RECORD", "")
+        archive.writestr("certifi/_native.so", b"not allowed")
+    with pytest.raises(WheelhouseError, match="unexpectedly contains native extensions"):
+        collect_android_wheelhouse(
+            built_wheels=[], upstream_wheels=[pure],
+            output_dir=tmp_path / "wheelhouse", python_minor="3.14",
+            api=29, runtime_lock=lock, runtime_archive=runtime,
+            ndk_revision="30.0.16248370",
+        )
+
+
 def test_accepts_abi3_wheel_for_older_python_and_api(tmp_path):
     runtime, lock = _inputs(tmp_path, "3.15")
     wheel = _make_wheel(
