@@ -567,13 +567,13 @@ def test_runtime_probe_installer_accepts_only_pinned_certifi_universal_wheel(tmp
     cffi.write_bytes(b"native wheel fixture")
     certifi = tmp_path / "certifi-2026.10.19-py3-none-any.whl"
     with zipfile.ZipFile(certifi, "w") as archive:
-        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\\n")
-        archive.writestr("certifi-2026.10.19.dist-info/METADATA", "Name: certifi\\nVersion: 2026.10.19\\n")
-        archive.writestr("certifi-2026.10.19.dist-info/WHEEL", "Wheel-Version: 1.0\\nTag: py3-none-any\\n")
+        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\n")
+        archive.writestr("certifi-2026.10.19.dist-info/METADATA", "Name: certifi\nVersion: 2026.10.19\n")
+        archive.writestr("certifi-2026.10.19.dist-info/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
     calls = []
     def fake_run(command, **kwargs):
         calls.append(command)
-        return SimpleNamespace(returncode=0, stdout="installed\\n")
+        return SimpleNamespace(returncode=0, stdout="installed\n")
     install_android_wheels_with_host_pip("python3", tmp_path / "site", [cffi, certifi], run=fake_run)
     assert str(certifi) in calls[0]
     assert "--no-deps" in calls[0]
