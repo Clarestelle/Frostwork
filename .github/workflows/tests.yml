@@ -299,17 +299,22 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/cffi-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "CFFI_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Download and verify pinned pycparser 3.12 universal wheel
+      - name: Download and build pinned pycparser 3.12 universal wheel
         run: |
           python - <<'PY'
           from pathlib import Path
           from tools.android_build.source_artifacts import download_verified_source
           download_verified_source(
-              "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8dadf/pycparser-3.12-py3-none-any.whl",
-              "a076f3f489b39b43ed13563a1dafe4244745bec2e294154ec5c57fcdda4c85e",
-              Path("/tmp/pycparser-3.12-py3-none-any.whl"),
+              "https://files.pythonhosted.org/packages/source/p/pycparser/pycparser-3.12.tar.gz",
+              "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6",
+              Path("/tmp/pycparser-3.12.tar.gz"),
           )
           PY
+          python -m pip wheel --disable-pip-version-check --no-deps \
+            --wheel-dir /tmp/pycparser-wheelhouse /tmp/pycparser-3.12.tar.gz
+          wheel="$(find /tmp/pycparser-wheelhouse -maxdepth 1 -name 'pycparser-3.12-py3-none-any.whl' -print -quit)"
+          test -n "$wheel"
+          echo "PYCPARSER_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
       - name: Set up Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -394,7 +399,7 @@ jobs:
             --pyo3-wheel "$PYO3_ANDROID_WHEEL" \
             --bcrypt-wheel "$BCRYPT_ANDROID_WHEEL" \
             --cffi-wheel "$CFFI_ANDROID_WHEEL" \
-            --pycparser-wheel /tmp/pycparser-3.12-py3-none-any.whl
+            --pycparser-wheel "$PYCPARSER_ANDROID_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests

@@ -362,7 +362,7 @@ def install_android_wheels_with_host_pip(
     for path in selected_paths:
         if not path.is_file() or path.suffix != ".whl":
             raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {path}")
-        if path.name == "pycparser-3.12-py3-none-any.whl":
+        if path.name.startswith("pycparser-"):
             _validate_pycparser_wheel(path)
             continue
         match = wheel_pattern.fullmatch(path.name)
