@@ -33,6 +33,7 @@ def _write_wheel(path: Path, *, package: str, version: str, tag: str) -> None:
 def _write_wheelhouse(
     root: Path, *, python_minor: str = "3.14", package: str = "PyYAML",
     version: str = "6.0.4", tag: str | None = None,
+    pure_package: str | None = None,
 ) -> Path:
     folder = root / f"Frostwork-Android-Wheels-cp{python_minor.replace('.', '')}-api29-arm64-v8a"
     folder.mkdir(parents=True, exist_ok=True)
@@ -40,6 +41,42 @@ def _write_wheelhouse(
     filename = f"{package.lower()}-{version}-{tag}.whl"
     wheel = folder / filename
     _write_wheel(wheel, package=package, version=version, tag=tag)
+    wheel_records = [{
+        "filename": filename,
+        "name": package,
+        "version": version,
+        "origin": "frostwork-source-build",
+        "size_bytes": wheel.stat().st_size,
+        "sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
+        "tags": [tag],
+        "native_extensions": [f"{package.lower()}/_native.so"],
+    }]
+    if pure_package:
+        pure_version = "2026.10.19"
+        pure_filename = f"{pure_package.lower()}-{pure_version}-py3-none-any.whl"
+        pure_wheel = folder / pure_filename
+        with zipfile.ZipFile(pure_wheel, "w") as archive:
+            archive.writestr(
+                f"{pure_package}-{pure_version}.dist-info/WHEEL",
+                "Wheel-Version: 1.0\nRoot-is-Purelib: true\nTag: py3-none-any\n",
+            )
+            archive.writestr(
+                f"{pure_package}-{pure_version}.dist-info/METADATA",
+                f"Metadata-Version: 2.1\nName: {pure_package}\nVersion: {pure_version}\n\n",
+            )
+            archive.writestr(f"{pure_package}-{pure_version}.dist-info/RECORD", "")
+            archive.writestr(f"{pure_package}/__init__.py", "__version__ = '2026.10.19'\n")
+        wheel_records.append({
+            "filename": pure_filename,
+            "name": pure_package,
+            "version": pure_version,
+            "origin": "upstream-pypi-wheel",
+            "size_bytes": pure_wheel.stat().st_size,
+            "sha256": hashlib.sha256(pure_wheel.read_bytes()).hexdigest(),
+            "tags": ["py3-none-any"],
+            "native_extensions": [],
+        })
+
     manifest = {
         "schema_version": 1,
         "source_commit": SOURCE_COMMIT,
@@ -59,16 +96,7 @@ def _write_wheelhouse(
             "compiler_family": "LLVM clang/clang++",
             "linker": "LLD",
         },
-        "wheels": [{
-            "filename": filename,
-            "name": package,
-            "version": version,
-            "origin": "frostwork-source-build",
-            "size_bytes": wheel.stat().st_size,
-            "sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
-            "tags": [tag],
-            "native_extensions": [f"{package.lower()}/_native.so"],
-        }],
+        "wheels": wheel_records,
     }
     manifest_path = folder / "wheelhouse-manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -77,7 +105,7 @@ def _write_wheelhouse(
 
 def test_builds_deterministic_index_for_both_python_targets(tmp_path):
     root = tmp_path / "android-native"
-    _write_wheelhouse(root, python_minor="3.14")
+    _write_wheelhouse(root, python_minor="3.14", pure_package="certifi")
     _write_wheelhouse(root, python_minor="3.15", package="bcrypt", version="5.1.0",
                       tag="cp39-abi3-android_29_arm64_v8a")
 
@@ -93,7 +121,10 @@ def test_builds_deterministic_index_for_both_python_targets(tmp_path):
     index = json.loads(first)
     assert index["source_commit"] == SOURCE_COMMIT
     assert [item["python_minor"] for item in index["wheelhouses"]] == ["3.14", "3.15"]
-    assert sum(len(item["wheels"]) for item in index["wheelhouses"]) == 2
+    assert sum(len(item["wheels"]) for item in index["wheelhouses"]) == 3
+    certifi = next(wheel for wheel in index["wheelhouses"][0]["wheels"] if wheel["name"] == "certifi")
+    assert certifi["tags"] == ["py3-none-any"]
+    assert certifi["native_extensions"] == []
     assert index["wheelhouses"][1]["wheels"][0]["tags"] == [
         "cp39-abi3-android_29_arm64_v8a"
     ]

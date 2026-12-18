@@ -47,6 +47,9 @@ def _validate_wheel_tags(
         if len(parts) != 3:
             raise WheelIndexError(f"invalid wheel tag {tag!r}: {filename}")
         python_tag, abi_tag, platform_tag = parts
+        if (python_tag, abi_tag, platform_tag) == ("py3", "none", "any"):
+            normalized.append(tag)
+            continue
         match = _ANDROID_TAG.fullmatch(platform_tag)
         if match is None:
             raise WheelIndexError(f"wheel is not Android ARM64: {filename} ({tag})")
@@ -165,10 +168,15 @@ def _load_wheelhouse(
             filename=filename,
         )
         extensions = item.get("native_extensions")
-        if not isinstance(extensions, list) or not extensions or any(
+        if not isinstance(extensions, list) or any(
             not isinstance(value, str) or not value.endswith(".so") for value in extensions
         ):
-            raise WheelIndexError(f"wheel has no audited native extension paths: {filename}")
+            raise WheelIndexError(f"wheel has invalid native extension paths: {filename}")
+        pure_python = tags == ["py3-none-any"]
+        if pure_python and extensions:
+            raise WheelIndexError(f"universal wheel unexpectedly lists native extensions: {filename}")
+        if not pure_python and not extensions:
+            raise WheelIndexError(f"Android wheel has no audited native extension paths: {filename}")
 
         relative_path = wheel_path.relative_to(root).as_posix()
         indexed_wheels.append({
