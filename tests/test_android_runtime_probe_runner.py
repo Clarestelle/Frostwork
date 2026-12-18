@@ -497,3 +497,74 @@ def test_runtime_probe_output_requires_bcrypt_install_and_hash_proofs():
         require_wheel_install=True,
         require_bcrypt=True,
     )
+
+
+def test_runtime_probe_runner_installs_and_exercises_cffi_with_pycparser():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        cffi_wheel="/tmp/cffi/cffi-2.1.1-cp314-cp314-android_29_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "wheel_abi = 'cp314'" in code
+    assert "FROSTWORK_ANDROID_CFFI_PIP_INSTALL=success" in code
+    assert "import cffi, pycparser" in code
+    assert "cffi.__version__ == '2.1.1'" in code
+    assert "pycparser.__version__ == '3.12'" in code
+    assert "ffi.dlopen(None)" in code
+    assert "libc.abs(-142) == 142" in code
+    assert "FROSTWORK_ANDROID_CFFI_DLOPEN=success" in code
+
+
+def test_runtime_probe_output_requires_cffi_install_and_dlopen_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    runtime = "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success"
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_CFFI_PIP_INSTALL"):
+        validate_probe_output(runtime, require_wheel_install=True, require_cffi=True)
+    validate_probe_output(
+        runtime + "\\nFROSTWORK_ANDROID_CFFI_PIP_INSTALL=success"
+        + "\\nFROSTWORK_ANDROID_CFFI_DLOPEN=success",
+        require_wheel_install=True,
+        require_cffi=True,
+    )
+
+
+def test_runtime_probe_installer_accepts_only_pinned_pycparser_universal_wheel(tmp_path):
+    import zipfile
+    import pytest
+    from types import SimpleNamespace
+    from tools.android_build.run_runtime_probe import (
+        ProbeRunnerError,
+        install_android_wheels_with_host_pip,
+    )
+
+    cffi = tmp_path / "cffi-2.1.1-cp314-cp314-android_29_arm64_v8a.whl"
+    cffi.write_bytes(b"native wheel fixture")
+    pycparser = tmp_path / "pycparser-3.12-py3-none-any.whl"
+    with zipfile.ZipFile(pycparser, "w") as archive:
+        archive.writestr("pycparser/__init__.py", "__version__ = '3.12'\n")
+        archive.writestr("pycparser-3.12.dist-info/METADATA", "Name: pycparser\nVersion: 3.12\n")
+        archive.writestr("pycparser-3.12.dist-info/WHEEL", "Wheel-Version: 1.0\nTag: py3-none-any\n")
+
+    calls = []
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(returncode=0, stdout="installed\n")
+
+    install_android_wheels_with_host_pip(
+        "python3", tmp_path / "site-packages", [cffi, pycparser], run=fake_run,
+    )
+    command, _ = calls[0]
+    assert str(cffi) in command
+    assert str(pycparser) in command
+    assert "--no-deps" in command
+    assert command.count("--platform") == 1
+    assert "android_29_arm64_v8a" in command
+
+    bad = tmp_path / "pycparser-3.11-py3-none-any.whl"
+    bad.write_bytes(pycparser.read_bytes())
+    with pytest.raises(ProbeRunnerError, match="unexpected pycparser wheel filename"):
+        install_android_wheels_with_host_pip(
+            "python3", tmp_path / "site-packages", [cffi, bad], run=fake_run,
+        )

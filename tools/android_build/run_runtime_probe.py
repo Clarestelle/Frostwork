@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import zipfile
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -87,6 +88,7 @@ def build_probe_command(
     markupsafe_wheel: str | Path | None = None,
     pyo3_wheel: str | Path | None = None,
     bcrypt_wheel: str | Path | None = None,
+    cffi_wheel: str | Path | None = None,
 ) -> list[str]:
     """Build the official testbed invocation for runtime and optional C-extension probes."""
     probe_code = (
@@ -98,11 +100,11 @@ def build_probe_command(
         "assert result['validation']['passed'], result['validation']['errors']; "
     )
     selected_wheels = []
-    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel), ("pyo3", pyo3_wheel), ("bcrypt", bcrypt_wheel)):
+    for wheel_kind, selected_wheel in (("native", native_wheel), ("package", package_wheel), ("markupsafe", markupsafe_wheel), ("pyo3", pyo3_wheel), ("bcrypt", bcrypt_wheel), ("cffi", cffi_wheel)):
         if selected_wheel is None:
             continue
         wheel_match = re.fullmatch(
-            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0|bcrypt-5\.1\.0)-(cp3\d+)-(cp3\d+|abi3)-(android_\d+_arm64_v8a)\.whl",
+            r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0|bcrypt-5\.1\.0|cffi-2\.1\.1)-(cp3\d+)-(cp3\d+|abi3)-(android_\d+_arm64_v8a)\.whl",
             Path(selected_wheel).name,
         )
         if not wheel_match or (wheel_match.group(2) != "abi3" and wheel_match.group(1) != wheel_match.group(2)):
@@ -134,6 +136,8 @@ def build_probe_command(
             probe_code += "print('FROSTWORK_ANDROID_MARKUPSAFE_PIP_INSTALL=success'); "
         if any(kind == "bcrypt" for kind, _, _ in selected_wheels):
             probe_code += "print('FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success'); "
+        if any(kind == "cffi" for kind, _, _ in selected_wheels):
+            probe_code += "print('FROSTWORK_ANDROID_CFFI_PIP_INSTALL=success'); "
     if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "
@@ -172,6 +176,17 @@ def build_probe_command(
             "assert not bcrypt.checkpw(b'wrong-password', hashed), 'bcrypt accepted an incorrect password'; "
             "print('FROSTWORK_ANDROID_BCRYPT=success'); "
         )
+    if cffi_wheel is not None:
+        probe_code += (
+            "import cffi, pycparser; "
+            "assert cffi.__version__ == '2.1.1', cffi.__version__; "
+            "assert pycparser.__version__ == '3.12', pycparser.__version__; "
+            "ffi = cffi.FFI(); "
+            "ffi.cdef('int abs(int);'); "
+            "libc = ffi.dlopen(None); "
+            "assert libc.abs(-142) == 142; "
+            "print('FROSTWORK_ANDROID_CFFI_DLOPEN=success'); "
+        )
     if markupsafe_wheel is not None:
         probe_code += (
             "import sysconfig; import markupsafe; "
@@ -197,6 +212,7 @@ def required_probe_markers(
     require_markupsafe: bool = False,
     require_pyo3: bool = False,
     require_bcrypt: bool = False,
+    require_cffi: bool = False,
 ) -> tuple[str, ...]:
     """Return every proof marker required for the selected Android runtime checks."""
     required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
@@ -221,6 +237,11 @@ def required_probe_markers(
             "FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success",
             "FROSTWORK_ANDROID_BCRYPT=success",
         ))
+    if require_cffi:
+        required.extend((
+            "FROSTWORK_ANDROID_CFFI_PIP_INSTALL=success",
+            "FROSTWORK_ANDROID_CFFI_DLOPEN=success",
+        ))
     return tuple(required)
 
 
@@ -233,6 +254,7 @@ def validate_probe_output(
     require_markupsafe: bool = False,
     require_pyo3: bool = False,
     require_bcrypt: bool = False,
+    require_cffi: bool = False,
 ) -> None:
     """Fail closed unless the Android testbed emitted every requested proof marker."""
     required = required_probe_markers(
@@ -242,6 +264,7 @@ def validate_probe_output(
         require_markupsafe=require_markupsafe,
         require_pyo3=require_pyo3,
         require_bcrypt=require_bcrypt,
+        require_cffi=require_cffi,
     )
     missing = [marker for marker in required if marker not in output]
     if missing:
@@ -293,6 +316,31 @@ def run_testbed_with_retries(
 
 
 
+def _validate_pycparser_wheel(path: Path) -> None:
+    """Accept only the pinned pure-Python pycparser wheel used by the CFFI probe."""
+    if path.name != "pycparser-3.12-py3-none-any.whl":
+        raise ProbeRunnerError(f"unexpected pycparser wheel filename: {path.name}")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = archive.namelist()
+            metadata_files = [name for name in names if name.endswith(".dist-info/METADATA")]
+            wheel_files = [name for name in names if name.endswith(".dist-info/WHEEL")]
+            if len(metadata_files) != 1 or len(wheel_files) != 1:
+                raise ProbeRunnerError("pycparser wheel must contain one METADATA and one WHEEL file")
+            metadata = archive.read(metadata_files[0]).decode("utf-8")
+            wheel_metadata = archive.read(wheel_files[0]).decode("utf-8")
+            if not re.search(r"(?m)^Name: pycparser$", metadata, re.IGNORECASE):
+                raise ProbeRunnerError("pycparser wheel metadata has an unexpected package name")
+            if not re.search(r"(?m)^Version: 3\.12$", metadata):
+                raise ProbeRunnerError("pycparser wheel metadata has an unexpected package version")
+            if "Tag: py3-none-any" not in wheel_metadata:
+                raise ProbeRunnerError("pycparser wheel is not tagged py3-none-any")
+            if any(name.endswith((".so", ".pyd", ".dll", ".dylib")) for name in names):
+                raise ProbeRunnerError("pycparser universal wheel unexpectedly contains native binaries")
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError) as exc:
+        raise ProbeRunnerError(f"cannot inspect pycparser wheel: {exc}") from exc
+
+
 def install_android_wheels_with_host_pip(
     python_executable: str,
     target_dir: str | Path,
@@ -308,16 +356,21 @@ def install_android_wheels_with_host_pip(
         raise ProbeRunnerError("a host Python executable is required to install Android wheels")
 
     wheel_pattern = re.compile(
-        r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0|bcrypt-5\.1\.0)-(cp3\d+)-(cp3\d+|abi3)-(android_\d+_arm64_v8a)\.whl",
+        r"(?:frostwork_native_probe-0\.1\.0|pyyaml-6\.0\.4|markupsafe-3\.0\.4|frostwork_pyo3_probe-0\.1\.0|bcrypt-5\.1\.0|cffi-2\.1\.1)-(cp3\d+)-(cp3\d+|abi3)-(android_\d+_arm64_v8a)\.whl",
     )
     selected_wheels = []
     for path in selected_paths:
         if not path.is_file() or path.suffix != ".whl":
             raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {path}")
+        if path.name == "pycparser-3.12-py3-none-any.whl":
+            _validate_pycparser_wheel(path)
+            continue
         match = wheel_pattern.fullmatch(path.name)
         if not match or (match.group(2) != "abi3" and match.group(1) != match.group(2)):
             raise ProbeRunnerError(f"unexpected native wheel filename: {path.name}")
         selected_wheels.append(match)
+    if not selected_wheels:
+        raise ProbeRunnerError("at least one Android CPython wheel is required to establish the target ABI")
 
     exact_wheel_abis = {match.group(1) for match in selected_wheels if match.group(2) != "abi3"}
     if len(exact_wheel_abis) != 1:
@@ -367,9 +420,13 @@ def run_runtime_probe(
     markupsafe_wheel_path: str | Path | None = None,
     pyo3_wheel_path: str | Path | None = None,
     bcrypt_wheel_path: str | Path | None = None,
+    cffi_wheel_path: str | Path | None = None,
+    pycparser_wheel_path: str | Path | None = None,
 ) -> None:
     """Run runtime and optional native-extension checks inside the Android testbed."""
     python_executable = python_executable or sys.executable
+    if bool(cffi_wheel_path) != bool(pycparser_wheel_path):
+        raise ProbeRunnerError("CFFI and pycparser wheels must be supplied together")
     temp_dir = Path(temp_dir)
     release_dir = temp_dir / "release"
     release_dir.mkdir(parents=True, exist_ok=True)
@@ -383,7 +440,7 @@ def run_runtime_probe(
     site_packages = temp_dir / "probe-site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     shutil.copy2(probe_path, site_packages / "frostwork_android_probe.py")
-    if native_extension_path is not None and any(path is not None for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path)):
+    if native_extension_path is not None and any(path is not None for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path, cffi_wheel_path, pycparser_wheel_path)):
         raise ProbeRunnerError("--native-extension cannot be combined with wheel installation")
     if native_extension_path is not None:
         native_extension_path = Path(native_extension_path)
@@ -400,9 +457,10 @@ def run_runtime_probe(
         markupsafe_wheel=(site_packages / ".wheelhouse" / Path(markupsafe_wheel_path).name if markupsafe_wheel_path is not None else None),
         pyo3_wheel=(site_packages / ".wheelhouse" / Path(pyo3_wheel_path).name if pyo3_wheel_path is not None else None),
         bcrypt_wheel=(site_packages / ".wheelhouse" / Path(bcrypt_wheel_path).name if bcrypt_wheel_path is not None else None),
+        cffi_wheel=(site_packages / ".wheelhouse" / Path(cffi_wheel_path).name if cffi_wheel_path is not None else None),
     )
     wheelhouse = site_packages / ".wheelhouse"
-    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path) if path is not None]
+    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path, cffi_wheel_path, pycparser_wheel_path) if path is not None]
     if selected_paths:
         wheelhouse.mkdir(parents=True, exist_ok=True)
         for selected_path in selected_paths:
@@ -416,11 +474,12 @@ def run_runtime_probe(
         )
     required_markers = required_probe_markers(
         require_native_extension=native_extension_path is not None or native_wheel_path is not None,
-        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None or bcrypt_wheel_path is not None,
+        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None or bcrypt_wheel_path is not None or cffi_wheel_path is not None,
         require_pyyaml=package_wheel_path is not None,
         require_markupsafe=markupsafe_wheel_path is not None,
         require_pyo3=pyo3_wheel_path is not None,
         require_bcrypt=bcrypt_wheel_path is not None,
+        require_cffi=cffi_wheel_path is not None,
     )
     completed = run_testbed_with_retries(
         command, cwd=release_root, required_markers=required_markers
@@ -433,11 +492,12 @@ def run_runtime_probe(
     validate_probe_output(
         output,
         require_native_extension=native_extension_path is not None or native_wheel_path is not None,
-        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None or bcrypt_wheel_path is not None,
+        require_wheel_install=native_wheel_path is not None or package_wheel_path is not None or markupsafe_wheel_path is not None or bcrypt_wheel_path is not None or cffi_wheel_path is not None,
         require_pyyaml=package_wheel_path is not None,
         require_markupsafe=markupsafe_wheel_path is not None,
         require_pyo3=pyo3_wheel_path is not None,
         require_bcrypt=bcrypt_wheel_path is not None,
+        require_cffi=cffi_wheel_path is not None,
     )
 
 
@@ -451,6 +511,8 @@ def main() -> int:
     parser.add_argument("--markupsafe-wheel", help="Optional official PyPI MarkupSafe Android ARM64 wheel")
     parser.add_argument("--pyo3-wheel", help="Optional Frostwork PyO3/Maturin Android ARM64 wheel")
     parser.add_argument("--bcrypt-wheel", help="Optional upstream bcrypt Android ARM64 ABI3 wheel")
+    parser.add_argument("--cffi-wheel", help="Optional CFFI Android ARM64 wheel")
+    parser.add_argument("--pycparser-wheel", help="Pinned pycparser universal dependency wheel")
     args = parser.parse_args()
     if not Path(args.probe).is_file():
         parser.error(f"probe script does not exist: {args.probe}")
@@ -458,7 +520,7 @@ def main() -> int:
         parser.error(f"runtime archive does not exist: {args.archive}")
     if args.native_extension and not Path(args.native_extension).is_file():
         parser.error(f"native extension does not exist: {args.native_extension}")
-    if args.native_extension and (args.native_wheel or args.package_wheel or args.markupsafe_wheel or args.pyo3_wheel or args.bcrypt_wheel):
+    if args.native_extension and (args.native_wheel or args.package_wheel or args.markupsafe_wheel or args.pyo3_wheel or args.bcrypt_wheel or args.cffi_wheel or args.pycparser_wheel):
         parser.error("--native-extension cannot be combined with wheel installation")
     if args.native_wheel and not Path(args.native_wheel).is_file():
         parser.error(f"native wheel does not exist: {args.native_wheel}")
@@ -470,6 +532,12 @@ def main() -> int:
         parser.error(f"PyO3 wheel does not exist: {args.pyo3_wheel}")
     if args.bcrypt_wheel and not Path(args.bcrypt_wheel).is_file():
         parser.error(f"bcrypt wheel does not exist: {args.bcrypt_wheel}")
+    if args.cffi_wheel and not Path(args.cffi_wheel).is_file():
+        parser.error(f"CFFI wheel does not exist: {args.cffi_wheel}")
+    if args.pycparser_wheel and not Path(args.pycparser_wheel).is_file():
+        parser.error(f"pycparser wheel does not exist: {args.pycparser_wheel}")
+    if bool(args.cffi_wheel) != bool(args.pycparser_wheel):
+        parser.error("--cffi-wheel and --pycparser-wheel must be supplied together")
     if not os.environ.get("ANDROID_HOME"):
         parser.error("ANDROID_HOME must point to the installed Android SDK")
     with TemporaryDirectory(prefix="frostwork-android-runtime-probe-") as temp:
@@ -481,6 +549,8 @@ def main() -> int:
             markupsafe_wheel_path=args.markupsafe_wheel,
             pyo3_wheel_path=args.pyo3_wheel,
             bcrypt_wheel_path=args.bcrypt_wheel,
+            cffi_wheel_path=args.cffi_wheel,
+            pycparser_wheel_path=args.pycparser_wheel,
         )
     return 0
 

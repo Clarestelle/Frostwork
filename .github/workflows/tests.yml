@@ -299,6 +299,17 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/cffi-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "CFFI_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Download and verify pinned pycparser 3.12 universal wheel
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from tools.android_build.source_artifacts import download_verified_source
+          download_verified_source(
+              "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8dadf/pycparser-3.12-py3-none-any.whl",
+              "a076f3f489b39b43ed13563a1dafe4244745bec2e294154ec5c57fcdda4c85e",
+              Path("/tmp/pycparser-3.12-py3-none-any.whl"),
+          )
+          PY
       - name: Set up Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -374,14 +385,16 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/bcrypt-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "BCRYPT_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Install and exercise five Android wheels in one testbed session
+      - name: Install and exercise six Android wheels plus pycparser in one testbed session
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
             --native-wheel "$NATIVE_WHEEL" --package-wheel "$PYYAML_ANDROID_WHEEL" \
             --markupsafe-wheel "$MARKUPSAFE_ANDROID_WHEEL" \
             --pyo3-wheel "$PYO3_ANDROID_WHEEL" \
-            --bcrypt-wheel "$BCRYPT_ANDROID_WHEEL"
+            --bcrypt-wheel "$BCRYPT_ANDROID_WHEEL" \
+            --cffi-wheel "$CFFI_ANDROID_WHEEL" \
+            --pycparser-wheel /tmp/pycparser-3.12-py3-none-any.whl
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
