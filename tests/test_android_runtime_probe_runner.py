@@ -499,6 +499,20 @@ def test_runtime_probe_output_requires_bcrypt_install_and_hash_proofs():
     )
 
 
+def test_runtime_probe_runner_installs_and_exercises_certifi_universal_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        cffi_wheel="/tmp/cffi/cffi-2.1.1-cp314-cp314-android_29_arm64_v8a.whl",
+        certifi_wheel="/tmp/certifi/certifi-2026.10.19-py3-none-any.whl",
+    )
+    code = command[9]
+    assert "import certifi, os" in code
+    assert "certifi.__version__ == '2026.10.19'" in code
+    assert "os.path.isfile(certifi.where())" in code
+    assert "FROSTWORK_ANDROID_CERTIFI=success" in code
+    assert "FROSTWORK_ANDROID_CERTIFI_PIP_INSTALL=success" in code
+
+
 def test_runtime_probe_runner_installs_and_exercises_cffi_with_pycparser():
     command = build_probe_command(
         "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
@@ -515,6 +529,19 @@ def test_runtime_probe_runner_installs_and_exercises_cffi_with_pycparser():
     assert "FROSTWORK_ANDROID_CFFI_DLOPEN=success" in code
 
 
+def test_runtime_probe_output_requires_certifi_install_and_path_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    runtime = "FROSTWORK_ANDROID_RUNTIME_PROBE={}\\nFROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success"
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_CERTIFI_PIP_INSTALL"):
+        validate_probe_output(runtime, require_wheel_install=True, require_certifi=True)
+    validate_probe_output(
+        runtime + "\\nFROSTWORK_ANDROID_CERTIFI_PIP_INSTALL=success\\nFROSTWORK_ANDROID_CERTIFI=success",
+        require_wheel_install=True, require_certifi=True,
+    )
+
+
 def test_runtime_probe_output_requires_cffi_install_and_dlopen_proofs():
     import pytest
     from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
@@ -528,6 +555,32 @@ def test_runtime_probe_output_requires_cffi_install_and_dlopen_proofs():
         require_wheel_install=True,
         require_cffi=True,
     )
+
+
+def test_runtime_probe_installer_accepts_only_pinned_certifi_universal_wheel(tmp_path):
+    import zipfile
+    import pytest
+    from types import SimpleNamespace
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, install_android_wheels_with_host_pip
+
+    cffi = tmp_path / "cffi-2.1.1-cp314-cp314-android_29_arm64_v8a.whl"
+    cffi.write_bytes(b"native wheel fixture")
+    certifi = tmp_path / "certifi-2026.10.19-py3-none-any.whl"
+    with zipfile.ZipFile(certifi, "w") as archive:
+        archive.writestr("certifi/__init__.py", "__version__ = '2026.10.19'\\n")
+        archive.writestr("certifi-2026.10.19.dist-info/METADATA", "Name: certifi\\nVersion: 2026.10.19\\n")
+        archive.writestr("certifi-2026.10.19.dist-info/WHEEL", "Wheel-Version: 1.0\\nTag: py3-none-any\\n")
+    calls = []
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="installed\\n")
+    install_android_wheels_with_host_pip("python3", tmp_path / "site", [cffi, certifi], run=fake_run)
+    assert str(certifi) in calls[0]
+    assert "--no-deps" in calls[0]
+    bad = tmp_path / "certifi-2026.10.18-py3-none-any.whl"
+    bad.write_bytes(certifi.read_bytes())
+    with pytest.raises(ProbeRunnerError, match="unexpected certifi wheel filename"):
+        install_android_wheels_with_host_pip("python3", tmp_path / "site", [cffi, bad], run=fake_run)
 
 
 def test_runtime_probe_installer_accepts_only_pinned_pycparser_universal_wheel(tmp_path):

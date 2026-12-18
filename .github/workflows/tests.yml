@@ -315,6 +315,17 @@ jobs:
           wheel="$(find /tmp/pycparser-wheelhouse -maxdepth 1 -name 'pycparser-3.12-py3-none-any.whl' -print -quit)"
           test -n "$wheel"
           echo "PYCPARSER_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Download and verify pinned certifi 2026.10.19 universal wheel
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/certifi-pypi.json"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://pypi.org/pypi/certifi/2026.10.19/json" --output "$metadata"
+          url="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(x["url"] for x in d["urls"] if x["filename"]=="certifi-2026.10.19-py3-none-any.whl"))' "$metadata")"
+          wheel="$RUNNER_TEMP/certifi-2026.10.19-py3-none-any.whl"
+          curl --fail --location --retry 3 --retry-all-errors "$url" --output "$wheel"
+          echo "42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b  $wheel" | sha256sum --check --strict
+          echo "CERTIFI_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
       - name: Set up Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -399,7 +410,8 @@ jobs:
             --pyo3-wheel "$PYO3_ANDROID_WHEEL" \
             --bcrypt-wheel "$BCRYPT_ANDROID_WHEEL" \
             --cffi-wheel "$CFFI_ANDROID_WHEEL" \
-            --pycparser-wheel "$PYCPARSER_ANDROID_WHEEL"
+            --pycparser-wheel "$PYCPARSER_ANDROID_WHEEL" \
+            --certifi-wheel "$CERTIFI_ANDROID_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
@@ -411,6 +423,7 @@ jobs:
             --built-wheel "$BCRYPT_ANDROID_WHEEL" \
             --built-wheel "$CFFI_ANDROID_WHEEL" \
             --upstream-wheel "$MARKUPSAFE_ANDROID_WHEEL" \
+            --upstream-wheel "$CERTIFI_ANDROID_WHEEL" \
             --output-dir "$RUNNER_TEMP/android-wheelhouse" \
             --python-minor "${{ matrix.python-minor }}" --api 29 \
             --runtime-lock "${{ matrix.lock }}" \

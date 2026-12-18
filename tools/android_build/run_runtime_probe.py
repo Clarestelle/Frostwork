@@ -89,6 +89,7 @@ def build_probe_command(
     pyo3_wheel: str | Path | None = None,
     bcrypt_wheel: str | Path | None = None,
     cffi_wheel: str | Path | None = None,
+    certifi_wheel: str | Path | None = None,
 ) -> list[str]:
     """Build the official testbed invocation for runtime and optional C-extension probes."""
     probe_code = (
@@ -138,6 +139,8 @@ def build_probe_command(
             probe_code += "print('FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success'); "
         if any(kind == "cffi" for kind, _, _ in selected_wheels):
             probe_code += "print('FROSTWORK_ANDROID_CFFI_PIP_INSTALL=success'); "
+        if certifi_wheel is not None:
+            probe_code += "print('FROSTWORK_ANDROID_CERTIFI_PIP_INSTALL=success'); "
     if native_extension or native_wheel is not None:
         probe_code += (
             "import sys, sysconfig; "
@@ -176,6 +179,13 @@ def build_probe_command(
             "assert not bcrypt.checkpw(b'wrong-password', hashed), 'bcrypt accepted an incorrect password'; "
             "print('FROSTWORK_ANDROID_BCRYPT=success'); "
         )
+    if certifi_wheel is not None:
+        probe_code += (
+            "import certifi, os; "
+            "assert certifi.__version__ == '2026.10.19', certifi.__version__; "
+            "assert os.path.isfile(certifi.where()), certifi.where(); "
+            "print('FROSTWORK_ANDROID_CERTIFI=success'); "
+        )
     if cffi_wheel is not None:
         probe_code += (
             "import cffi, pycparser; "
@@ -213,6 +223,7 @@ def required_probe_markers(
     require_pyo3: bool = False,
     require_bcrypt: bool = False,
     require_cffi: bool = False,
+    require_certifi: bool = False,
 ) -> tuple[str, ...]:
     """Return every proof marker required for the selected Android runtime checks."""
     required = ["FROSTWORK_ANDROID_RUNTIME_PROBE="]
@@ -237,6 +248,11 @@ def required_probe_markers(
             "FROSTWORK_ANDROID_BCRYPT_PIP_INSTALL=success",
             "FROSTWORK_ANDROID_BCRYPT=success",
         ))
+    if require_certifi:
+        required.extend((
+            "FROSTWORK_ANDROID_CERTIFI_PIP_INSTALL=success",
+            "FROSTWORK_ANDROID_CERTIFI=success",
+        ))
     if require_cffi:
         required.extend((
             "FROSTWORK_ANDROID_CFFI_PIP_INSTALL=success",
@@ -255,6 +271,7 @@ def validate_probe_output(
     require_pyo3: bool = False,
     require_bcrypt: bool = False,
     require_cffi: bool = False,
+    require_certifi: bool = False,
 ) -> None:
     """Fail closed unless the Android testbed emitted every requested proof marker."""
     required = required_probe_markers(
@@ -265,6 +282,7 @@ def validate_probe_output(
         require_pyo3=require_pyo3,
         require_bcrypt=require_bcrypt,
         require_cffi=require_cffi,
+        require_certifi=require_certifi,
     )
     missing = [marker for marker in required if marker not in output]
     if missing:
@@ -341,6 +359,31 @@ def _validate_pycparser_wheel(path: Path) -> None:
         raise ProbeRunnerError(f"cannot inspect pycparser wheel: {exc}") from exc
 
 
+def _validate_certifi_wheel(path: Path) -> None:
+    """Accept only the pinned pure-Python certifi dependency wheel."""
+    if path.name != "certifi-2026.10.19-py3-none-any.whl":
+        raise ProbeRunnerError(f"unexpected certifi wheel filename: {path.name}")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = archive.namelist()
+            metadata_files = [name for name in names if name.endswith(".dist-info/METADATA")]
+            wheel_files = [name for name in names if name.endswith(".dist-info/WHEEL")]
+            if len(metadata_files) != 1 or len(wheel_files) != 1:
+                raise ProbeRunnerError("certifi wheel must contain one METADATA and one WHEEL file")
+            metadata = archive.read(metadata_files[0]).decode("utf-8")
+            wheel_metadata = archive.read(wheel_files[0]).decode("utf-8")
+            if not re.search(r"(?m)^Name: certifi$", metadata, re.IGNORECASE):
+                raise ProbeRunnerError("certifi wheel metadata has an unexpected package name")
+            if not re.search(r"(?m)^Version: 2026\.10\.19$", metadata):
+                raise ProbeRunnerError("certifi wheel metadata has an unexpected package version")
+            if "Tag: py3-none-any" not in wheel_metadata:
+                raise ProbeRunnerError("certifi wheel is not tagged py3-none-any")
+            if any(name.endswith((".so", ".pyd", ".dll", ".dylib")) for name in names):
+                raise ProbeRunnerError("certifi universal wheel unexpectedly contains native binaries")
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError) as exc:
+        raise ProbeRunnerError(f"cannot inspect certifi wheel: {exc}") from exc
+
+
 def install_android_wheels_with_host_pip(
     python_executable: str,
     target_dir: str | Path,
@@ -364,6 +407,9 @@ def install_android_wheels_with_host_pip(
             raise ProbeRunnerError(f"Android package wheel does not exist or is not a wheel: {path}")
         if path.name.startswith("pycparser-"):
             _validate_pycparser_wheel(path)
+            continue
+        if path.name.startswith("certifi-"):
+            _validate_certifi_wheel(path)
             continue
         match = wheel_pattern.fullmatch(path.name)
         if not match or (match.group(2) != "abi3" and match.group(1) != match.group(2)):
@@ -422,6 +468,7 @@ def run_runtime_probe(
     bcrypt_wheel_path: str | Path | None = None,
     cffi_wheel_path: str | Path | None = None,
     pycparser_wheel_path: str | Path | None = None,
+    certifi_wheel_path: str | Path | None = None,
 ) -> None:
     """Run runtime and optional native-extension checks inside the Android testbed."""
     python_executable = python_executable or sys.executable
@@ -458,9 +505,10 @@ def run_runtime_probe(
         pyo3_wheel=(site_packages / ".wheelhouse" / Path(pyo3_wheel_path).name if pyo3_wheel_path is not None else None),
         bcrypt_wheel=(site_packages / ".wheelhouse" / Path(bcrypt_wheel_path).name if bcrypt_wheel_path is not None else None),
         cffi_wheel=(site_packages / ".wheelhouse" / Path(cffi_wheel_path).name if cffi_wheel_path is not None else None),
+        certifi_wheel=(site_packages / ".wheelhouse" / Path(certifi_wheel_path).name if certifi_wheel_path is not None else None),
     )
     wheelhouse = site_packages / ".wheelhouse"
-    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path, cffi_wheel_path, pycparser_wheel_path) if path is not None]
+    selected_paths = [path for path in (native_wheel_path, package_wheel_path, markupsafe_wheel_path, pyo3_wheel_path, bcrypt_wheel_path, cffi_wheel_path, pycparser_wheel_path, certifi_wheel_path) if path is not None]
     if selected_paths:
         wheelhouse.mkdir(parents=True, exist_ok=True)
         for selected_path in selected_paths:
@@ -480,6 +528,7 @@ def run_runtime_probe(
         require_pyo3=pyo3_wheel_path is not None,
         require_bcrypt=bcrypt_wheel_path is not None,
         require_cffi=cffi_wheel_path is not None,
+        require_certifi=certifi_wheel_path is not None,
     )
     completed = run_testbed_with_retries(
         command, cwd=release_root, required_markers=required_markers
@@ -498,6 +547,7 @@ def run_runtime_probe(
         require_pyo3=pyo3_wheel_path is not None,
         require_bcrypt=bcrypt_wheel_path is not None,
         require_cffi=cffi_wheel_path is not None,
+        require_certifi=certifi_wheel_path is not None,
     )
 
 
@@ -513,6 +563,7 @@ def main() -> int:
     parser.add_argument("--bcrypt-wheel", help="Optional upstream bcrypt Android ARM64 ABI3 wheel")
     parser.add_argument("--cffi-wheel", help="Optional CFFI Android ARM64 wheel")
     parser.add_argument("--pycparser-wheel", help="Pinned pycparser universal dependency wheel")
+    parser.add_argument("--certifi-wheel", help="Pinned certifi universal dependency wheel")
     args = parser.parse_args()
     if not Path(args.probe).is_file():
         parser.error(f"probe script does not exist: {args.probe}")
@@ -536,6 +587,8 @@ def main() -> int:
         parser.error(f"CFFI wheel does not exist: {args.cffi_wheel}")
     if args.pycparser_wheel and not Path(args.pycparser_wheel).is_file():
         parser.error(f"pycparser wheel does not exist: {args.pycparser_wheel}")
+    if args.certifi_wheel and not Path(args.certifi_wheel).is_file():
+        parser.error(f"certifi wheel does not exist: {args.certifi_wheel}")
     if bool(args.cffi_wheel) != bool(args.pycparser_wheel):
         parser.error("--cffi-wheel and --pycparser-wheel must be supplied together")
     if not os.environ.get("ANDROID_HOME"):
@@ -551,6 +604,7 @@ def main() -> int:
             bcrypt_wheel_path=args.bcrypt_wheel,
             cffi_wheel_path=args.cffi_wheel,
             pycparser_wheel_path=args.pycparser_wheel,
+            certifi_wheel_path=args.certifi_wheel,
         )
     return 0
 
