@@ -303,6 +303,64 @@ def test_runtime_probe_output_requires_native_and_pyyaml_install_proofs():
 
 
 
+def test_runtime_probe_runner_installs_official_curl_cffi_android_wheel():
+    command = build_probe_command(
+        "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",
+        curl_cffi_wheel="/tmp/curl/curl_cffi-0.17.1-cp314-cp314-android_24_arm64_v8a.whl",
+    )
+    code = command[9]
+    assert "wheel_api = int('android_24_arm64_v8a'.split('_')[1])" in code
+    assert "FROSTWORK_ANDROID_CURL_CFFI_PIP_INSTALL=success" in code
+    assert "FROSTWORK_ANDROID_CURL_CFFI_HTTP=success" in code
+    assert "curl_requests.get" in code
+    assert "127.0.0.1" in code
+
+
+def test_runtime_probe_output_requires_curl_cffi_install_import_and_http_proofs():
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, validate_probe_output
+
+    with pytest.raises(ProbeRunnerError, match="FROSTWORK_ANDROID_CURL_CFFI_HTTP"):
+        validate_probe_output(
+            "FROSTWORK_ANDROID_RUNTIME_PROBE={}\n"
+            "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\n"
+            "FROSTWORK_ANDROID_CURL_CFFI_PIP_INSTALL=success\n"
+            "FROSTWORK_ANDROID_CURL_CFFI=libcurl",
+            require_wheel_install=True,
+            require_curl_cffi=True,
+        )
+    validate_probe_output(
+        "FROSTWORK_ANDROID_RUNTIME_PROBE={}\n"
+        "FROSTWORK_ANDROID_WHEEL_PIP_INSTALL=success\n"
+        "FROSTWORK_ANDROID_CURL_CFFI_PIP_INSTALL=success\n"
+        "FROSTWORK_ANDROID_CURL_CFFI=libcurl\n"
+        "FROSTWORK_ANDROID_CURL_CFFI_HTTP=success",
+        require_wheel_install=True,
+        require_curl_cffi=True,
+    )
+
+
+def test_runtime_probe_runner_validates_pinned_curl_cffi_wheel_metadata(tmp_path):
+    import zipfile
+    import pytest
+    from tools.android_build.run_runtime_probe import ProbeRunnerError, _validate_curl_cffi_wheel
+
+    wheel = tmp_path / "curl_cffi-0.17.1-cp314-cp314-android_24_arm64_v8a.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("curl_cffi-0.17.1.dist-info/METADATA",
+                         "Metadata-Version: 2.1\nName: curl_cffi\nVersion: 0.17.1\n")
+        archive.writestr("curl_cffi-0.17.1.dist-info/WHEEL",
+                         "Wheel-Version: 1.0\nTag: cp314-cp314-android_24_arm64_v8a\n")
+        archive.writestr("curl_cffi-0.17.1.dist-info/RECORD", "")
+        archive.writestr("curl_cffi/_wrapper.abi3.so", b"ELF fixture")
+    _validate_curl_cffi_wheel(wheel)
+
+    invalid = tmp_path / "curl_cffi-0.17.1-cp314-cp314-manylinux_2_28_aarch64.whl"
+    invalid.write_bytes(wheel.read_bytes())
+    with pytest.raises(ProbeRunnerError, match="unexpected curl_cffi Android wheel filename"):
+        _validate_curl_cffi_wheel(invalid)
+
+
 def test_runtime_probe_runner_installs_official_markupsafe_android_wheel():
     command = build_probe_command(
         "python3", "/tmp/cpython-android/android.py", "/tmp/probe-site-packages",

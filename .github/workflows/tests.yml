@@ -326,6 +326,28 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors "$url" --output "$wheel"
           echo "42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b  $wheel" | sha256sum --check --strict
           echo "CERTIFI_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
+      - name: Download and verify official curl_cffi 0.17.1 Android ARM64 wheel
+        run: |
+          set -euo pipefail
+          case "\${{ matrix.python-minor }}" in
+            "3.14")
+              filename="curl_cffi-0.17.1-cp314-cp314-android_24_arm64_v8a.whl"
+              sha256="0db7208278bd791f9bb08f4e46fe6a166c8b76556fccd3115bd66669225e89ab"
+              ;;
+            "3.15")
+              filename="curl_cffi-0.17.1-cp315-cp315-android_24_arm64_v8a.whl"
+              sha256="f8bd3063ff7d1585df91f04ae562fb4d14a7ecb2266636b2e557756d7b432f78"
+              ;;
+            *) echo "Unsupported CPython minor" >&2; exit 1 ;;
+          esac
+          metadata="$RUNNER_TEMP/curl-cffi-pypi.json"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://pypi.org/pypi/curl_cffi/0.17.1/json" --output "$metadata"
+          url="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(x["url"] for x in d["urls"] if x["filename"]==sys.argv[2]))' "$metadata" "$filename")"
+          wheel="$RUNNER_TEMP/$filename"
+          curl --fail --location --retry 3 --retry-all-errors "$url" --output "$wheel"
+          echo "$sha256  $wheel" | sha256sum --check --strict
+          echo "CURL_CFFI_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
       - name: Set up Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -401,7 +423,7 @@ jobs:
           wheel="$(find "$RUNNER_TEMP/bcrypt-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "BCRYPT_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
-      - name: Install and exercise six Android wheels plus pycparser in one testbed session
+      - name: Install and exercise seven Android wheels plus dependencies in one testbed session
         run: |
           python -m tools.android_build.run_runtime_probe \
             --archive "${{ matrix.archive }}" --probe tools/android_build/probe_runtime.py \
@@ -411,7 +433,8 @@ jobs:
             --bcrypt-wheel "$BCRYPT_ANDROID_WHEEL" \
             --cffi-wheel "$CFFI_ANDROID_WHEEL" \
             --pycparser-wheel "$PYCPARSER_ANDROID_WHEEL" \
-            --certifi-wheel "$CERTIFI_ANDROID_WHEEL"
+            --certifi-wheel "$CERTIFI_ANDROID_WHEEL" \
+            --curl-cffi-wheel "$CURL_CFFI_ANDROID_WHEEL"
       - name: Install backend test dependency
         run: python -m pip install "pytest>=8"
       - name: Run backend manifest, runtime-probe, and ELF-audit tests
@@ -424,6 +447,7 @@ jobs:
             --built-wheel "$CFFI_ANDROID_WHEEL" \
             --upstream-wheel "$MARKUPSAFE_ANDROID_WHEEL" \
             --upstream-wheel "$CERTIFI_ANDROID_WHEEL" \
+            --upstream-wheel "$CURL_CFFI_ANDROID_WHEEL" \
             --output-dir "$RUNNER_TEMP/android-wheelhouse" \
             --python-minor "${{ matrix.python-minor }}" --api 29 \
             --runtime-lock "${{ matrix.lock }}" \
