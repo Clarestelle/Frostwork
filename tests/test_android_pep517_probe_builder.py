@@ -69,8 +69,14 @@ def test_android_pep517_environment_sets_target_compilers_and_cleans_host_paths(
     assert env["FROSTWORK_ANDROID_LIB"] == str(result.lib_dir)
     assert env["KEEP_ME"] == "preserved"
     assert not {"CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH"} & env.keys()
-    assert "-Wl,-z,max-page-size=16384" in env["LDSHARED"]
-    assert "-Wl,--no-undefined" in env["LDCXXSHARED"]
+    for linker_name in ("LDSHARED", "LDCXXSHARED", "FROSTWORK_ANDROID_LINKER"):
+        linker = env[linker_name]
+        assert "-Wl,-z,max-page-size=16384" in linker
+        assert "-Wl,--no-undefined" in linker
+        assert "-Wl,--no-as-needed" in linker
+        assert f"-L{result.lib_dir}" in linker
+        assert f"-lpython{minor}" in linker
+        assert "-Wl,-rpath" not in linker
 
 
 @pytest.mark.skipif(
@@ -141,4 +147,5 @@ def test_pep517_fixture_declares_pinned_isolated_backend():
     assert '"linker_so"' in setup
     assert '"linker_so_cxx"' in setup
     assert "extension.runtime_library_dirs = []" in setup
+    assert "extension.libraries = [f\"python{minor}\"]" not in setup
     assert "std=c++17" in setup

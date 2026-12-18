@@ -89,9 +89,14 @@ def create_android_pep517_environment(
         )
 
     target = f"--target=aarch64-linux-android{api}"
+    # Android's embedded CPython model requires each extension to carry an
+    # explicit DT_NEEDED dependency on the matching libpython SONAME. Keep
+    # --no-as-needed before -lpython so LLD retains that dependency even when
+    # a particular extension's symbol references are optimized or indirect.
     linker = (
         f"{clangxx} {target} -shared -stdlib=libc++ -static-libstdc++ "
-        "-Wl,--no-undefined -Wl,-z,max-page-size=16384"
+        "-Wl,--no-undefined -Wl,-z,max-page-size=16384 "
+        f"-Wl,--no-as-needed -L{lib_dir} -lpython{python_minor}"
     )
     environment = dict(os.environ if base_environment is None else base_environment)
     environment.update(

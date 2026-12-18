@@ -23,7 +23,6 @@ api = required("FROSTWORK_ANDROID_API")
 platform = required("FROSTWORK_ANDROID_PLATFORM_TAG")
 suffix = required("FROSTWORK_ANDROID_EXTENSION_SUFFIX")
 include_dir = required("FROSTWORK_ANDROID_INCLUDE")
-lib_dir = required("FROSTWORK_ANDROID_LIB")
 soname = "frostwork_native_probe" + suffix
 
 if api != "29" or platform != f"android_{api}_arm64_v8a":
@@ -58,9 +57,7 @@ class AndroidBuildExt(build_ext):
         print("FROSTWORK_PEP517_LINKER=" + repr(target_linker))
         for extension in self.extensions:
             extension.include_dirs = [include_dir]
-            extension.library_dirs = [lib_dir]
             extension.runtime_library_dirs = []
-            extension.libraries = [f"python{minor}"]
             extension.extra_compile_args = ["-std=c++17", "-stdlib=libc++"]
             extension.extra_link_args = [
                 "-stdlib=libc++",
