@@ -329,7 +329,7 @@ jobs:
       - name: Download and verify official curl_cffi 0.17.1 Android ARM64 wheel
         run: |
           set -euo pipefail
-          case "\${{ matrix.python-minor }}" in
+          case "${{ matrix.python-minor }}" in
             "3.14")
               filename="curl_cffi-0.17.1-cp314-cp314-android_24_arm64_v8a.whl"
               sha256="0db7208278bd791f9bb08f4e46fe6a166c8b76556fccd3115bd66669225e89ab"
