@@ -25,7 +25,7 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 | `cloudscraper` | Linux CI smoke-tested | Requests-compatible session wrapper; Android ARM64 validation pending |
 | `fake-useragent` | Linux CI smoke-tested | Bundled local user-agent data path; Android ARM64 validation pending |
 | `feedparser` | Linux CI smoke-tested | RSS/Atom parsing; Android ARM64 validation pending |
-| `curl-cffi` | Linux CI smoke-tested | Session API; Android requires a compatible native build or Termux package |
+| `curl-cffi 0.17.1` | Android ARM64 CI-validated on CPython 3.14.11 and 3.15.3 | Pinned upstream `android_24_arm64_v8a` wheels; install/import, libcurl load, certifi CA path, and local HTTP request passed in the managed API 29 testbed; physical-device validation pending |
 | `selectolax` | Linux CI smoke-tested using Lexbor backend | Native parser; Android requires a compatible Termux package, not a source build |
 | `trafilatura` | Linux CI smoke-tested | Article extraction path; Android ARM64 validation pending |
 | `jinja2`, `bottle`, `websockets`, `starlette`, `pyjwt` | Linux CI smoke-tested | Common templating, web, websocket, and token APIs; Android ARM64 validation pending |
@@ -36,7 +36,7 @@ These dependencies do not require Rust, Cargo, Maturin, lxml, C extensions, or A
 | `BeautifulSoup4` | Linux CI smoke-tested with `html.parser` | Independent pure-Python path; Android ARM64 install still needs device validation |
 | `selectolax` | Not in the pure-Python baseline | Rust-backed parser; use html5lib/cssselect2/elementpath alternatives |
 
-A green Frostwork test suite does not imply that all of these packages work. Linux CI now covers w3lib 2.6.0, Scrapy 2.20.0 / Parsel / lxml, requests, httpx, BeautifulSoup, aiohttp, cloudscraper, fake-useragent, feedparser, curl-cffi, Selectolax/Lexbor, Trafilatura, Jinja2, Bottle, websockets, Starlette, PyJWT, grpcio, and Brotli smoke paths. Android ARM64 still needs a device-level run against Termux's prebuilt native dependencies.
+A green Frostwork test suite does not imply that all of these packages work. Linux CI covers w3lib 2.6.0, Scrapy 2.20.0 / Parsel / lxml, requests, httpx, BeautifulSoup, aiohttp, cloudscraper, fake-useragent, feedparser, Selectolax/Lexbor, Trafilatura, Jinja2, Bottle, websockets, Starlette, PyJWT, grpcio, and Brotli smoke paths. Separately, curl-cffi 0.17.1 has passed the managed official-CPython Android ARM64 testbed for CPython 3.14 and 3.15; this is emulator/translation testing, not a physical ARM64 device result. Other Android ARM64 packages still require their own device-level validation.
 
 ## Future official CPython Android runtime
 
@@ -71,3 +71,10 @@ The default Frostwork browser parser stays pure Python. When using Termux's preb
 ## Official upstream Android wheels
 
 MarkupSafe 3.0.4 publishes CPython 3.14 and 3.15 Android ARM64 wheels on PyPI using the `android_24_arm64_v8a` tag. Frostwork's Android test workflow pins each official file URL and SHA-256, installs the wheel with pip into the matching official CPython Android testbed, and exercises the compiled `markupsafe._speedups` extension. The wheel's API 24 minimum is compatible with Frostwork's API 29 test target; its platform tag is retained rather than rewritten. This path validates using an upstream Android wheel directly and does not count as a Frostwork source-built wheel.
+
+
+## curl-cffi 0.17.1 upstream Android wheels
+
+The managed Android ARM64 CI testbed has validated the official PyPI `curl_cffi==0.17.1` wheels for CPython 3.14.11 and 3.15.3. The pinned wheel tags are `cp314-cp314-android_24_arm64_v8a` and `cp315-cp315-android_24_arm64_v8a`; both are accepted in the API 29 wheelhouse without retagging. The workflow verifies the upstream wheel SHA-256, installs `curl_cffi`, `cffi`, and `certifi` from the local wheelhouse, imports the package, loads the bundled libcurl-impersonate runtime, checks `certifi.where()`, and completes a loopback HTTP request. The resulting index and manifests retain the upstream origin and exact wheel hashes.
+
+This is Tier B evidence for the exact versions and managed testbed matrix above. It does not certify arbitrary curl-cffi versions, all libcurl options, external-network behavior, or a physical ARM64 handset. DroidPy's package-manager lifecycle and physical-device testing remain separate gates.

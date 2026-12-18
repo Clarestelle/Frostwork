@@ -66,3 +66,12 @@ The first C extension proof above is historical. The subsequent C++17 wheel proo
 ## PEP 517 build prototype
 
 The C++17 native probe is now also used as the source for a small setuptools PEP 517 fixture. The fixture pins isolated build requirements and invokes the actual `setuptools.build_meta` backend through `pip wheel`; Frostwork supplies the target Android CPython headers and libpython, NDK compiler/linker commands, probed extension suffix, and Android wheel tag. The produced wheel is validated and ELF-audited before it is sent through the existing Android testbed pip-install/import check. This prototype is awaiting CI validation and does not yet establish support for arbitrary upstream projects or build backends.
+
+
+## curl-cffi 0.17.1 upstream Android wheel runtime proof
+
+CI run [50303948556](https://github.com/sumengjin/Frostwork/actions/runs/50303948556) completed all 20 jobs successfully. In both official Android CPython testbeds (3.14.11 and 3.15.3), the workflow installed the pinned upstream `curl_cffi==0.17.1` Android ARM64 wheel together with `cffi==2.1.1` and `certifi==2026.10.19`. The package imported, libcurl-impersonate reported `libcurl/8.23.0-IMPERSONATE`, `certifi.where()` resolved to an installed CA bundle, and a loopback HTTP request passed (`FROSTWORK_ANDROID_CURL_CFFI_HTTP=success`).
+
+The wheel tags are `cp314-cp314-android_24_arm64_v8a` and `cp315-cp315-android_24_arm64_v8a`. Frostwork's API 29 ARM64 wheelhouse preserves these upstream tags and records the pinned SHA-256 values in both per-runtime manifests and the integrated index. The final `Frostwork-Android-0.3.1+android` artifact contains both wheelhouses and the combined 12-wheel index.
+
+This is a managed x86_64 Android emulator running the ARM64-targeted Android testbed through native-code translation. It proves the tested installation/import/libcurl/loopback path for these exact versions, not physical ARM64 device execution, broad curl-cffi API coverage, external-network reliability, or the DroidPy app's package-manager lifecycle. Those remain separate verification gates.
