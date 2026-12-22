@@ -112,7 +112,7 @@ def main() -> int:
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--ndk", required=True)
     parser.add_argument("--python-minor", required=True, choices=("3.14", "3.15"))
-    parser.add_argument("--api", type=int, default=29)
+    parser.add_argument("--api", type=int, default=24)
     parser.add_argument("--extension-suffix", required=True)
     parser.add_argument("--project", default="tests/fixtures/pep517_cpp_probe")
     parser.add_argument("--output-dir", required=True)

@@ -72,8 +72,8 @@ def build_native_probe(*, prefix: str | Path, ndk: str | Path,
                        source: str | Path, output_dir: str | Path) -> Path:
     if not re.fullmatch(r"3\.(14|15)", python_minor):
         raise NativeBuildError(f"unsupported CPython minor: {python_minor}")
-    if api != 29:
-        raise NativeBuildError("the initial Frostwork Android wheel target is fixed at API 29")
+    if api != 24:
+        raise NativeBuildError("the official CPython Android runtime wheel target is fixed at API 24")
     expected_suffix = f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"
     if extension_suffix != expected_suffix:
         raise NativeBuildError(f"extension suffix does not match the probed ARM64 ABI: {extension_suffix!r}")
@@ -126,7 +126,7 @@ def main() -> int:
     parser.add_argument("--prefix", required=True, help="prefix/ from the official CPython Android archive")
     parser.add_argument("--ndk", required=True, help="Installed Android NDK r30 directory")
     parser.add_argument("--python-minor", required=True, choices=("3.14", "3.15"))
-    parser.add_argument("--api", type=int, default=29)
+    parser.add_argument("--api", type=int, default=24)
     parser.add_argument("--extension-suffix", required=True, help="Exact suffix observed by the Android runtime probe")
     parser.add_argument("--source", default="tools/android_build/native_probe.cpp")
     parser.add_argument("--output-dir", required=True)

@@ -17,9 +17,9 @@ def test_c_compiler_command_targets_android_and_links_libpython(tmp_path):
         include_dir=Path("/prefix/include/python3.14"),
         lib_dir=Path("/prefix/lib"),
         python_minor="3.14",
-        api=29,
+        api=24,
     )
-    assert "--target=aarch64-linux-android29" in command
+    assert "--target=aarch64-linux-android24" in command
     assert "-lpython3.14" in command
     assert "-Wl,--no-undefined" in command
     assert "-Wl,-z,max-page-size=16384" in command
@@ -35,10 +35,10 @@ def test_cpp_compiler_command_uses_clangxx_and_cpp17(tmp_path):
         include_dir=Path("/prefix/include/python3.15"),
         lib_dir=Path("/prefix/lib"),
         python_minor="3.15",
-        api=29,
+        api=24,
     )
     assert command[0] == "/ndk/bin/clang++"
-    assert "--target=aarch64-linux-android29" in command
+    assert "--target=aarch64-linux-android24" in command
     assert "-std=c++17" in command
     assert "-stdlib=libc++" in command
     assert "-static-libstdc++" in command
@@ -59,7 +59,7 @@ def test_builder_rejects_unprobed_or_mismatched_abi(tmp_path, minor, suffix):
             prefix=tmp_path / "prefix",
             ndk=tmp_path / "ndk",
             python_minor=minor,
-            api=29,
+            api=24,
             extension_suffix=suffix,
             source=tmp_path / "native_probe.cpp",
             output_dir=tmp_path / "out",
@@ -67,12 +67,12 @@ def test_builder_rejects_unprobed_or_mismatched_abi(tmp_path, minor, suffix):
 
 
 def test_builder_rejects_api_target_drift(tmp_path):
-    with pytest.raises(NativeBuildError, match="fixed at API 29"):
+    with pytest.raises(NativeBuildError, match="fixed at API 24"):
         build_native_probe(
             prefix=tmp_path / "prefix",
             ndk=tmp_path / "ndk",
             python_minor="3.14",
-            api=24,
+            api=29,
             extension_suffix=".cpython-314-aarch64-linux-android.so",
             source=tmp_path / "native_probe.cpp",
             output_dir=tmp_path / "out",

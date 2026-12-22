@@ -45,9 +45,9 @@ def create_android_pep517_environment(
     """
     if not re.fullmatch(r"3\.(14|15)", python_minor):
         raise AndroidPep517EnvironmentError(f"unsupported CPython minor: {python_minor}")
-    if api != 29:
+    if api != 24:
         raise AndroidPep517EnvironmentError(
-            "the initial Frostwork Android wheel target is fixed at API 29"
+            "the official CPython Android runtime wheel target is fixed at API 24"
         )
     expected_suffix = (
         f".cpython-{python_minor.replace('.', '')}-aarch64-linux-android.so"

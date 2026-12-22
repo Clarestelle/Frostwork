@@ -55,15 +55,15 @@ def test_android_pep517_environment_sets_target_compilers_and_cleans_host_paths(
         prefix=prefix,
         ndk=ndk,
         python_minor=minor,
-        api=29,
+        api=24,
         extension_suffix=suffix,
         base_environment=host_env,
     )
 
     env = result.environment
-    assert env["CC"].endswith("clang --target=aarch64-linux-android29")
-    assert env["CXX"].endswith("clang++ --target=aarch64-linux-android29 -stdlib=libc++")
-    assert env["FROSTWORK_ANDROID_PLATFORM_TAG"] == "android_29_arm64_v8a"
+    assert env["CC"].endswith("clang --target=aarch64-linux-android24")
+    assert env["CXX"].endswith("clang++ --target=aarch64-linux-android24 -stdlib=libc++")
+    assert env["FROSTWORK_ANDROID_PLATFORM_TAG"] == "android_24_arm64_v8a"
     assert env["FROSTWORK_ANDROID_EXTENSION_SUFFIX"] == suffix
     assert env["FROSTWORK_ANDROID_INCLUDE"] == str(result.include_dir)
     assert env["FROSTWORK_ANDROID_LIB"] == str(result.lib_dir)
@@ -92,7 +92,7 @@ def test_android_pep517_environment_rejects_missing_target_inputs(tmp_path):
     with pytest.raises(AndroidPep517EnvironmentError, match="Python.h"):
         create_android_pep517_environment(
             prefix=prefix, ndk=ndk, python_minor=minor,
-            api=29, extension_suffix=suffix,
+            api=24, extension_suffix=suffix,
         )
 
 
@@ -108,12 +108,12 @@ def test_android_pep517_environment_rejects_wrong_abi_and_api(tmp_path):
     with pytest.raises(AndroidPep517EnvironmentError, match="extension suffix"):
         create_android_pep517_environment(
             prefix=prefix, ndk=ndk, python_minor=minor,
-            api=29, extension_suffix=".cpython-wrong.so",
+            api=24, extension_suffix=".cpython-wrong.so",
         )
-    with pytest.raises(AndroidPep517EnvironmentError, match="fixed at API 29"):
+    with pytest.raises(AndroidPep517EnvironmentError, match="fixed at API 24"):
         create_android_pep517_environment(
             prefix=prefix, ndk=ndk, python_minor=minor,
-            api=28, extension_suffix=suffix,
+            api=25, extension_suffix=suffix,
         )
 
 
@@ -127,7 +127,7 @@ def test_pep517_builder_requires_matching_host_python(tmp_path):
     (tmp_path / "setup.py").write_text("from setuptools import setup\nsetup()\n")
     with pytest.raises(NativeBuildError, match="host Python must match"):
         build_pep517_probe(
-            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=29,
+            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=24,
             extension_suffix=suffix, project=tmp_path,
             output_dir=tmp_path / "dist",
         )
