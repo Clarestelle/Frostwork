@@ -25,8 +25,8 @@ suffix = required("FROSTWORK_ANDROID_EXTENSION_SUFFIX")
 include_dir = required("FROSTWORK_ANDROID_INCLUDE")
 soname = "frostwork_native_probe" + suffix
 
-if api != "29" or platform != f"android_{api}_arm64_v8a":
-    raise RuntimeError("the fixture only supports the pinned Android API 29 ARM64 wheel tag")
+if api != "24" or platform != f"android_{api}_arm64_v8a":
+    raise RuntimeError("the fixture only supports the pinned Android API 24 ARM64 wheel tag")
 if suffix != f".cpython-{minor.replace('.', '')}-aarch64-linux-android.so":
     raise RuntimeError("target extension suffix does not match the Android CPython ABI")
 if minor != f"{sys.version_info.major}.{sys.version_info.minor}":

@@ -22,7 +22,7 @@ def test_retag_pyyaml_wheel_and_rebuild_record(tmp_path):
 def test_builder_rejects_mismatched_host_python(tmp_path):
     minor="3.15" if sys.version_info.minor==14 else "3.14"
     with pytest.raises(NativeBuildError,match="host Python must match"):
-        build_pyyaml(prefix=tmp_path,ndk=tmp_path,python_minor=minor,api=29,
+        build_pyyaml(prefix=tmp_path,ndk=tmp_path,python_minor=minor,api=24,
             pyyaml_archive=tmp_path/"p.tar.gz",libyaml_archive=tmp_path/"l.tar.gz",output_dir=tmp_path/"out")
 
 def test_pyyaml_build_ext_patch_removes_host_sysconfig_paths(tmp_path):

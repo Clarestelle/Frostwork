@@ -12,7 +12,7 @@ def test_pyo3_builder_requires_matching_host_python(tmp_path):
     suffix = f".cpython-{minor.replace('.', '')}-aarch64-linux-android.so"
     with pytest.raises(NativeBuildError, match="host Python must match"):
         build_pyo3_maturin_probe(
-            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=29,
+            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=24,
             extension_suffix=suffix, project=tmp_path, output_dir=tmp_path / "dist",
         )
 

@@ -140,6 +140,6 @@ def test_bcrypt_builder_requires_matching_host_python(tmp_path):
     source_archive.write_bytes(b"placeholder")
     with pytest.raises(NativeBuildError, match="host Python must match"):
         build_bcrypt_android(
-            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=29,
+            prefix=tmp_path, ndk=tmp_path, python_minor=minor, api=24,
             source_archive=source_archive, output_dir=tmp_path / "dist",
         )
