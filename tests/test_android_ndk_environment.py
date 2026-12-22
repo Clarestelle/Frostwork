@@ -8,7 +8,7 @@ from tools.android_build.ndk_environment import (
 )
 
 
-def make_ndk(root: Path, api: int = 29):
+def make_ndk(root: Path, api: int = 24):
     ndk = root / "ndk"
     toolchain = ndk / "toolchains/llvm/prebuilt/linux-x86_64"
     bin_dir = toolchain / "bin"
@@ -33,7 +33,7 @@ def test_ndk_environment_uses_api_qualified_arm64_tools_and_private_prefix(tmp_p
     env = create_android_ndk_environment(
         ndk=ndk,
         prefix=prefix,
-        api=29,
+        api=24,
         base_environment={
             "CPATH": "/host/include",
             "LIBRARY_PATH": "/host/lib",
@@ -43,9 +43,9 @@ def test_ndk_environment_uses_api_qualified_arm64_tools_and_private_prefix(tmp_p
     )
 
     assert env.target == "aarch64-linux-android"
-    assert env.api == 29
-    assert env.clang.name == "aarch64-linux-android29-clang"
-    assert env.clangxx.name == "aarch64-linux-android29-clang++"
+    assert env.api == 24
+    assert env.clang.name == "aarch64-linux-android24-clang"
+    assert env.clangxx.name == "aarch64-linux-android24-clang++"
     assert env.environment["CC"] == str(env.clang)
     assert env.environment["CXX"] == str(env.clangxx)
     assert env.environment["AR"].endswith("/llvm-ar")
@@ -53,8 +53,8 @@ def test_ndk_environment_uses_api_qualified_arm64_tools_and_private_prefix(tmp_p
     assert env.environment["STRIP"].endswith("/llvm-strip")
     assert env.environment["NM"].endswith("/llvm-nm")
     assert env.environment["CMAKE_ANDROID_ARCH_ABI"] == "arm64-v8a"
-    assert env.environment["CMAKE_ANDROID_API"] == "29"
-    assert env.environment["ANDROID_API_LEVEL"] == "29"
+    assert env.environment["CMAKE_ANDROID_API"] == "24"
+    assert env.environment["ANDROID_API_LEVEL"] == "24"
     assert "-Wl,-z,max-page-size=16384" in env.environment["LDFLAGS"]
     assert env.environment["PKG_CONFIG_LIBDIR"] == (
         f"{prefix.resolve() / 'lib/pkgconfig'}:"
@@ -69,7 +69,7 @@ def test_ndk_environment_uses_api_qualified_arm64_tools_and_private_prefix(tmp_p
 def test_ndk_environment_rejects_api_below_project_minimum(tmp_path):
     ndk = make_ndk(tmp_path)
     with pytest.raises(AndroidNdkEnvironmentError, match="API"):
-        create_android_ndk_environment(ndk=ndk, prefix=tmp_path / "prefix", api=28)
+        create_android_ndk_environment(ndk=ndk, prefix=tmp_path / "prefix", api=23)
 
 
 def test_ndk_environment_rejects_unknown_host_tag(tmp_path):

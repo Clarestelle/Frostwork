@@ -21,7 +21,7 @@ def sample_lock(version="3.14.11"):
         "schema_version": 1,
         "target": {
             "platform": "android", "architecture": "aarch64", "android_abi": "arm64-v8a",
-            "minimum_api": 29, "wheel_platform_tag": "android_29_arm64_v8a",
+            "minimum_api": 24, "wheel_platform_tag": "android_24_arm64_v8a",
             "autoconf_triplet": "aarch64-linux-android", "rust_target": "aarch64-linux-android",
             "libc": "bionic",
         },
@@ -99,7 +99,7 @@ def test_runtime_archive_verifies_hash_and_aarch64_elf(tmp_path):
     assert result["cpython_version"] == "3.15.3"
     assert result["libpython_member"] == "lib/libpython3.15.so"
     assert result["elf_machine"] == "AArch64"
-    assert result["wheel_platform_tag"] == "android_29_arm64_v8a"
+    assert result["wheel_platform_tag"] == "android_24_arm64_v8a"
 
 
 def test_runtime_archive_rejects_hash_mismatch(tmp_path):

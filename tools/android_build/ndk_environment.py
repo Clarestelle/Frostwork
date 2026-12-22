@@ -27,7 +27,7 @@ def create_android_ndk_environment(
     *,
     ndk: str | Path,
     prefix: str | Path,
-    api: int = 29,
+    api: int = 24,
     host_tag: str = "linux-x86_64",
     base_environment: Mapping[str, str] | None = None,
 ) -> AndroidNdkEnvironment:
@@ -37,8 +37,8 @@ def create_android_ndk_environment(
     include/library paths and host pkg-config search paths are deliberately
     excluded so configure scripts cannot accidentally link host artifacts.
     """
-    if type(api) is not int or api < 29:
-        raise AndroidNdkEnvironmentError("Android API must be an integer >= 29")
+    if type(api) is not int or api < 24:
+        raise AndroidNdkEnvironmentError("Android API must be an integer >= 24")
     if host_tag != "linux-x86_64":
         raise AndroidNdkEnvironmentError(
             f"unsupported NDK host tag: {host_tag}"
