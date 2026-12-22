@@ -14,7 +14,7 @@ Initial target:
 - CPython ABI: exact version and SOABI of the official runtime.
 - Native linkage: extension modules explicitly linked to the matching `libpython3.x.so`.
 
-The current DroidPy app declares Android API 29 as its minimum. Use API 29 as the initial wheel target unless the app's supported minimum changes. A lower API tag is allowed only when the wheel is actually built and tested against that lower API. Never infer the API level from the phone's marketing Android version.
+The current DroidPy app declares Android API 29 as its minimum, while the exact official CPython runtime reports Android API 24 as its wheel compatibility platform. Build native wheels against API 24 and emit `android_24_arm64_v8a`, so pip accepts them; these wheels remain usable on the app's API 29+ devices. The API 24 claim must be backed by actual NDK API 24 compilation and runtime tests. Never infer the API level from the phone's marketing Android version.
 
 The official CPython Android package is an embeddable runtime. DroidPy must load it through JNI; Frostwork must not assume a Termux-style `python` executable, `$PREFIX`, dpkg database, or Termux Python ABI.
 

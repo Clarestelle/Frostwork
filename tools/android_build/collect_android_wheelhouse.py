@@ -140,8 +140,8 @@ def collect_android_wheelhouse(
 ) -> Path:
     if python_minor not in {"3.14", "3.15"}:
         raise WheelhouseError(f"unsupported CPython minor: {python_minor}")
-    if api != 29:
-        raise WheelhouseError("the current Android wheelhouse target is API 29")
+    if api != 24:
+        raise WheelhouseError("the official Android CPython runtime exposes API 24 wheel compatibility")
     if not built_wheels and not upstream_wheels:
         raise WheelhouseError("at least one built or upstream wheel is required")
 
@@ -243,7 +243,7 @@ def main() -> int:
     parser.add_argument("--upstream-wheel", action="append", default=[])
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--python-minor", required=True, choices=("3.14", "3.15"))
-    parser.add_argument("--api", type=int, default=29)
+    parser.add_argument("--api", type=int, default=24)
     parser.add_argument("--runtime-lock", required=True)
     parser.add_argument("--runtime-archive", required=True)
     parser.add_argument("--ndk-revision", required=True)

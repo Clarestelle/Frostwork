@@ -43,7 +43,7 @@ A green Frostwork test suite does not imply that all of these packages work. Lin
 The long-term DroidPy baseline is the official CPython Android embeddable distribution for `aarch64-linux-android`, initially Python 3.14.x. This is a separate ABI from Termux Python even though both target ARM64 Android.
 
 - Android CPython is embedded through `libpython3.x.so` and JNI; do not assume a standalone `python` executable or Termux-style prefix semantics.
-- Build and publish Android wheels using tags such as `android_29_arm64_v8a`, with the minimum API chosen to match the declared DroidPy support floor.
+- Build native wheels for the official runtime's actual pip compatibility tag, `android_24_arm64_v8a`. The app itself retains its API 29 minimum; API 24 wheels are valid on those API 29+ devices. Do not emit API 29 wheel tags when the interpreter advertises API 24, because pip may reject them.
 - Native extensions must match the exact CPython version/SOABI, link against the corresponding `libpython`, and depend only on Android/Bionic-compatible system libraries.
 - Do not install Termux-native `.so` files into the official runtime unless ABI inspection and actual import/API tests prove compatibility.
 - Keep the current Termux package mapping as a legacy lane during migration; it must not be used as proof that a wheel supports official CPython Android.
@@ -70,11 +70,11 @@ The default Frostwork browser parser stays pure Python. When using Termux's preb
 
 ## Official upstream Android wheels
 
-MarkupSafe 3.0.4 publishes CPython 3.14 and 3.15 Android ARM64 wheels on PyPI using the `android_24_arm64_v8a` tag. Frostwork's Android test workflow pins each official file URL and SHA-256, installs the wheel with pip into the matching official CPython Android testbed, and exercises the compiled `markupsafe._speedups` extension. The wheel's API 24 minimum is compatible with Frostwork's API 29 test target; its platform tag is retained rather than rewritten. This path validates using an upstream Android wheel directly and does not count as a Frostwork source-built wheel.
+MarkupSafe 3.0.4 publishes CPython 3.14 and 3.15 Android ARM64 wheels on PyPI using the `android_24_arm64_v8a` tag. Frostwork's Android test workflow pins each official file URL and SHA-256, installs the wheel with pip into the matching official CPython Android testbed, and exercises the compiled `markupsafe._speedups` extension. The wheel's API 24 minimum matches the interpreter's supported wheel tag; its platform tag is retained rather than rewritten. This path validates using an upstream Android wheel directly and does not count as a Frostwork source-built wheel.
 
 
 ## curl-cffi 0.17.1 upstream Android wheels
 
-The managed Android ARM64 CI testbed has validated the official PyPI `curl_cffi==0.17.1` wheels for CPython 3.14.11 and 3.15.3. The pinned wheel tags are `cp314-cp314-android_24_arm64_v8a` and `cp315-cp315-android_24_arm64_v8a`; both are accepted in the API 29 wheelhouse without retagging. The workflow verifies the upstream wheel SHA-256, installs `curl_cffi`, `cffi`, and `certifi` from the local wheelhouse, imports the package, loads the bundled libcurl-impersonate runtime, checks `certifi.where()`, and completes a loopback HTTP request. The resulting index and manifests retain the upstream origin and exact wheel hashes.
+The managed Android ARM64 CI testbed has validated the official PyPI `curl_cffi==0.17.1` wheels for CPython 3.14.11 and 3.15.3. The pinned wheel tags are `cp314-cp314-android_24_arm64_v8a` and `cp315-cp315-android_24_arm64_v8a`; both retain their API 24 tags and are accepted by the API 29+ testbed without retagging. The workflow verifies the upstream wheel SHA-256, installs `curl_cffi`, `cffi`, and `certifi` from the local wheelhouse, imports the package, loads the bundled libcurl-impersonate runtime, checks `certifi.where()`, and completes a loopback HTTP request. The resulting index and manifests retain the upstream origin and exact wheel hashes.
 
 This is Tier B evidence for the exact versions and managed testbed matrix above. It does not certify arbitrary curl-cffi versions, all libcurl options, external-network behavior, or a physical ARM64 handset. DroidPy's package-manager lifecycle and physical-device testing remain separate gates.

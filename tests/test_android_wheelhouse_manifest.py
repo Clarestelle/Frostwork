@@ -40,8 +40,8 @@ def _inputs(tmp_path: Path, python_minor: str = "3.14"):
             "platform": "android",
             "architecture": "aarch64",
             "android_abi": "arm64-v8a",
-            "minimum_api": 29,
-            "wheel_platform_tag": "android_29_arm64_v8a",
+            "minimum_api": 24,
+            "wheel_platform_tag": "android_24_arm64_v8a",
         },
         "cpython": {
             "version": version,
@@ -62,8 +62,8 @@ def _inputs(tmp_path: Path, python_minor: str = "3.14"):
 def test_collects_android_wheels_and_writes_hash_and_abi_provenance(tmp_path):
     runtime, lock = _inputs(tmp_path)
     built = _make_wheel(
-        tmp_path / "pyyaml-6.0.4-cp314-cp314-android_29_arm64_v8a.whl",
-        name="PyYAML", version="6.0.4", tag="cp314-cp314-android_29_arm64_v8a",
+        tmp_path / "pyyaml-6.0.4-cp314-cp314-android_24_arm64_v8a.whl",
+        name="PyYAML", version="6.0.4", tag="cp314-cp314-android_24_arm64_v8a",
     )
     upstream = _make_wheel(
         tmp_path / "markupsafe-3.0.4-cp314-cp314-android_24_arm64_v8a.whl",
@@ -76,7 +76,7 @@ def test_collects_android_wheels_and_writes_hash_and_abi_provenance(tmp_path):
         upstream_wheels=[upstream],
         output_dir=output,
         python_minor="3.14",
-        api=29,
+        api=24,
         runtime_lock=lock,
         runtime_archive=runtime,
         ndk_revision="30.0.16248370",
@@ -85,7 +85,7 @@ def test_collects_android_wheels_and_writes_hash_and_abi_provenance(tmp_path):
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["source_commit"] == "abc123"
-    assert manifest["target"]["wheel_platform_tag"] == "android_29_arm64_v8a"
+    assert manifest["target"]["wheel_platform_tag"] == "android_24_arm64_v8a"
     assert manifest["runtime"]["sha256"] == hashlib.sha256(runtime.read_bytes()).hexdigest()
     assert manifest["toolchain"]["ndk_revision"] == "30.0.16248370"
     assert [item["origin"] for item in manifest["wheels"]] == [
@@ -102,8 +102,8 @@ def test_collects_android_wheels_and_writes_hash_and_abi_provenance(tmp_path):
     ("tag", "message"),
     [
         ("cp314-cp314-manylinux_2_28_aarch64", "not an Android ARM64 wheel"),
-        ("cp314-cp314-android_30_arm64_v8a", "above target API"),
-        ("cp315-cp315-android_29_arm64_v8a", "does not match CPython 3.14"),
+        ("cp314-cp314-android_25_arm64_v8a", "above target API"),
+        ("cp315-cp315-android_24_arm64_v8a", "does not match CPython 3.14"),
     ],
 )
 def test_rejects_incompatible_wheel_tags(tmp_path, tag, message):
@@ -116,7 +116,7 @@ def test_rejects_incompatible_wheel_tags(tmp_path, tag, message):
         collect_android_wheelhouse(
             built_wheels=[wheel], upstream_wheels=[],
             output_dir=tmp_path / "wheelhouse", python_minor="3.14",
-            api=29, runtime_lock=lock, runtime_archive=runtime,
+            api=24, runtime_lock=lock, runtime_archive=runtime,
             ndk_revision="30.0.16248370",
         )
 
@@ -139,7 +139,7 @@ def test_collects_pinned_universal_python_wheel_without_native_extensions(tmp_pa
     manifest_path = collect_android_wheelhouse(
         built_wheels=[], upstream_wheels=[pure],
         output_dir=tmp_path / "wheelhouse", python_minor="3.14",
-        api=29, runtime_lock=lock, runtime_archive=runtime,
+        api=24, runtime_lock=lock, runtime_archive=runtime,
         ndk_revision="30.0.16248370",
     )
     wheel = json.loads(manifest_path.read_text(encoding="utf-8"))["wheels"][0]
@@ -167,7 +167,7 @@ def test_rejects_universal_wheel_that_contains_native_extensions(tmp_path):
         collect_android_wheelhouse(
             built_wheels=[], upstream_wheels=[pure],
             output_dir=tmp_path / "wheelhouse", python_minor="3.14",
-            api=29, runtime_lock=lock, runtime_archive=runtime,
+            api=24, runtime_lock=lock, runtime_archive=runtime,
             ndk_revision="30.0.16248370",
         )
 
@@ -175,17 +175,17 @@ def test_rejects_universal_wheel_that_contains_native_extensions(tmp_path):
 def test_accepts_abi3_wheel_for_older_python_and_api(tmp_path):
     runtime, lock = _inputs(tmp_path, "3.15")
     wheel = _make_wheel(
-        tmp_path / "bcrypt-5.1.0-cp39-abi3-android_29_arm64_v8a.whl",
-        name="bcrypt", version="5.1.0", tag="cp39-abi3-android_29_arm64_v8a",
+        tmp_path / "bcrypt-5.1.0-cp39-abi3-android_24_arm64_v8a.whl",
+        name="bcrypt", version="5.1.0", tag="cp39-abi3-android_24_arm64_v8a",
     )
     manifest = collect_android_wheelhouse(
         built_wheels=[wheel], upstream_wheels=[],
         output_dir=tmp_path / "wheelhouse", python_minor="3.15",
-        api=29, runtime_lock=lock, runtime_archive=runtime,
+        api=24, runtime_lock=lock, runtime_archive=runtime,
         ndk_revision="30.0.16248370",
     )
     assert json.loads(manifest.read_text())["wheels"][0]["tags"] == [
-        "cp39-abi3-android_29_arm64_v8a"
+        "cp39-abi3-android_24_arm64_v8a"
     ]
 
 
@@ -193,14 +193,14 @@ def test_rejects_runtime_archive_digest_mismatch_and_nonempty_output(tmp_path):
     runtime, lock = _inputs(tmp_path)
     runtime.write_bytes(b"modified runtime")
     wheel = _make_wheel(
-        tmp_path / "sample-1.0-cp314-cp314-android_29_arm64_v8a.whl",
-        name="sample", version="1.0", tag="cp314-cp314-android_29_arm64_v8a",
+        tmp_path / "sample-1.0-cp314-cp314-android_24_arm64_v8a.whl",
+        name="sample", version="1.0", tag="cp314-cp314-android_24_arm64_v8a",
     )
     with pytest.raises(WheelhouseError, match="SHA-256"):
         collect_android_wheelhouse(
             built_wheels=[wheel], upstream_wheels=[],
             output_dir=tmp_path / "wheelhouse", python_minor="3.14",
-            api=29, runtime_lock=lock, runtime_archive=runtime,
+            api=24, runtime_lock=lock, runtime_archive=runtime,
             ndk_revision="30.0.16248370",
         )
 
@@ -212,6 +212,6 @@ def test_rejects_runtime_archive_digest_mismatch_and_nonempty_output(tmp_path):
         collect_android_wheelhouse(
             built_wheels=[wheel], upstream_wheels=[],
             output_dir=output, python_minor="3.14",
-            api=29, runtime_lock=lock, runtime_archive=runtime,
+            api=24, runtime_lock=lock, runtime_archive=runtime,
             ndk_revision="30.0.16248370",
         )

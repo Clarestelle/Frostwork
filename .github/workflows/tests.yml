@@ -138,14 +138,14 @@ jobs:
             lock: "toolchains/android-arm64-cpython-3.14.json"
             archive: "python-3.14.11-aarch64-linux-android.tar.gz"
             extension-suffix: ".cpython-314-aarch64-linux-android.so"
-            platform-tag: "android_29_arm64_v8a"
+            platform-tag: "android_24_arm64_v8a"
             url: "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz"
           - python-minor: "3.15"
             python-version: "3.15"
             lock: "toolchains/android-arm64-cpython-3.15.json"
             archive: "python-3.15.3-aarch64-linux-android.tar.gz"
             extension-suffix: ".cpython-315-aarch64-linux-android.so"
-            platform-tag: "android_29_arm64_v8a"
+            platform-tag: "android_24_arm64_v8a"
             url: "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
     steps:
       - uses: actions/checkout@v4
@@ -196,7 +196,7 @@ jobs:
             --source-archive /tmp/bzip2-1.0.8.tar.gz \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
-            --api 29
+            --api 24
       - name: Download and build pinned XZ liblzma Android ARM64 dependency
         run: |
           set -euo pipefail
@@ -212,7 +212,7 @@ jobs:
             --source-archive /tmp/xz-5.2.5.tar.gz \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
-            --api 29
+            --api 24
       - name: Download and build pinned libffi Android ARM64 dependency
         run: |
           set -euo pipefail
@@ -228,7 +228,7 @@ jobs:
             --source-archive /tmp/libffi-3.4.4.tar.gz \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
-            --api 29
+            --api 24
       - name: Download and build pinned OpenSSL Android ARM64 dependency
         run: |
           set -euo pipefail
@@ -244,7 +244,7 @@ jobs:
             --source-archive /tmp/openssl-3.5.9.tar.gz \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
-            --api 29
+            --api 24
       - name: Download and build pinned SQLite Android ARM64 dependency
         run: |
           set -euo pipefail
@@ -260,7 +260,7 @@ jobs:
             --source-archive /tmp/sqlite-3.50.4.0.tar.gz \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
             --prefix "$RUNNER_TEMP/android-native-prefix" \
-            --api 29
+            --api 24
       - name: Build isolated third-party Android wheel through PEP 517
         run: |
           set -euo pipefail
@@ -270,7 +270,7 @@ jobs:
           test -n "$prefix"
           python -m tools.android_build.build_pep517_probe \
             --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
-            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --python-minor "${{ matrix.python-minor }}" --api 24 \
             --extension-suffix "${{ matrix.extension-suffix }}" \
             --project tests/fixtures/pep517_cpp_probe \
             --output-dir "$RUNNER_TEMP/native-wheelhouse"
@@ -292,7 +292,7 @@ jobs:
           python -m tools.android_build.build_cffi_android \
             --prefix "$prefix" --libffi-prefix "$RUNNER_TEMP/android-native-prefix" \
             --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
-            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --python-minor "${{ matrix.python-minor }}" --api 24 \
             --extension-suffix "${{ matrix.extension-suffix }}" \
             --source-archive /tmp/cffi-2.1.1.tar.gz \
             --output-dir "$RUNNER_TEMP/cffi-wheelhouse"
@@ -368,7 +368,7 @@ jobs:
           prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
           python -m tools.android_build.build_pyyaml_android \
             --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
-            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --python-minor "${{ matrix.python-minor }}" --api 24 \
             --pyyaml-archive /tmp/pyyaml-6.0.4.tar.gz \
             --libyaml-archive /tmp/libyaml-0.2.6.tar.gz \
             --output-dir "$RUNNER_TEMP/pyyaml-wheelhouse"
@@ -399,7 +399,7 @@ jobs:
         run: |
           set -euo pipefail
           prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
-          python -m tools.android_build.build_pyo3_maturin_probe --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" --python-minor "${{ matrix.python-minor }}" --api 29 --extension-suffix "${{ matrix.extension-suffix }}" --project tests/fixtures/pyo3_maturin_probe --output-dir "$RUNNER_TEMP/pyo3-wheelhouse"
+          python -m tools.android_build.build_pyo3_maturin_probe --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" --python-minor "${{ matrix.python-minor }}" --api 24 --extension-suffix "${{ matrix.extension-suffix }}" --project tests/fixtures/pyo3_maturin_probe --output-dir "$RUNNER_TEMP/pyo3-wheelhouse"
           wheel="$(find "$RUNNER_TEMP/pyo3-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$wheel"
           echo "PYO3_ANDROID_WHEEL=$wheel" >> "$GITHUB_ENV"
@@ -417,7 +417,7 @@ jobs:
           prefix="$(find "$RUNNER_TEMP/cpython-release" -type d -name prefix -print -quit)"
           python -m tools.android_build.build_bcrypt_android \
             --prefix "$prefix" --ndk "$ANDROID_HOME/ndk/30.0.16248370" \
-            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --python-minor "${{ matrix.python-minor }}" --api 24 \
             --source-archive /tmp/bcrypt-5.1.0.tar.gz \
             --output-dir "$RUNNER_TEMP/bcrypt-wheelhouse"
           wheel="$(find "$RUNNER_TEMP/bcrypt-wheelhouse" -maxdepth 1 -name '*.whl' -print -quit)"
@@ -449,7 +449,7 @@ jobs:
             --upstream-wheel "$CERTIFI_ANDROID_WHEEL" \
             --upstream-wheel "$CURL_CFFI_ANDROID_WHEEL" \
             --output-dir "$RUNNER_TEMP/android-wheelhouse" \
-            --python-minor "${{ matrix.python-minor }}" --api 29 \
+            --python-minor "${{ matrix.python-minor }}" --api 24 \
             --runtime-lock "${{ matrix.lock }}" \
             --runtime-archive "${{ matrix.archive }}" \
             --ndk-revision 30.0.16248370 \
@@ -457,7 +457,7 @@ jobs:
       - name: Upload verified Android ARM64 wheelhouse
         uses: actions/upload-artifact@v4
         with:
-          name: Frostwork-Android-Wheels-cp${{ matrix.python-minor }}-api29-arm64-v8a
+          name: Frostwork-Android-Wheels-cp${{ matrix.python-minor }}-api24-arm64-v8a
           path: ${{ runner.temp }}/android-wheelhouse/
           if-no-files-found: error
           retention-days: 30

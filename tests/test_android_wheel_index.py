@@ -35,9 +35,9 @@ def _write_wheelhouse(
     version: str = "6.0.4", tag: str | None = None,
     pure_package: str | None = None,
 ) -> Path:
-    folder = root / f"Frostwork-Android-Wheels-cp{python_minor.replace('.', '')}-api29-arm64-v8a"
+    folder = root / f"Frostwork-Android-Wheels-cp{python_minor.replace('.', '')}-api24-arm64-v8a"
     folder.mkdir(parents=True, exist_ok=True)
-    tag = tag or f"cp{python_minor.replace('.', '')}-cp{python_minor.replace('.', '')}-android_29_arm64_v8a"
+    tag = tag or f"cp{python_minor.replace('.', '')}-cp{python_minor.replace('.', '')}-android_24_arm64_v8a"
     filename = f"{package.lower()}-{version}-{tag}.whl"
     wheel = folder / filename
     _write_wheel(wheel, package=package, version=version, tag=tag)
@@ -84,10 +84,10 @@ def _write_wheelhouse(
             "platform": "android",
             "architecture": "aarch64",
             "android_abi": "arm64-v8a",
-            "runtime_minimum_api": 29,
+            "runtime_minimum_api": 24,
             "python_minor": python_minor,
             "cpython_version": python_minor + (".11" if python_minor == "3.14" else ".3"),
-            "wheel_platform_tag": "android_29_arm64_v8a",
+            "wheel_platform_tag": "android_24_arm64_v8a",
         },
         "runtime": {"archive": "python-android.tar.gz", "sha256": "a" * 64},
         "toolchain": {
@@ -107,7 +107,7 @@ def test_builds_deterministic_index_for_both_python_targets(tmp_path):
     root = tmp_path / "android-native"
     _write_wheelhouse(root, python_minor="3.14", pure_package="certifi")
     _write_wheelhouse(root, python_minor="3.15", package="bcrypt", version="5.1.0",
-                      tag="cp39-abi3-android_29_arm64_v8a")
+                      tag="cp39-abi3-android_24_arm64_v8a")
 
     output = build_android_wheel_index(
         wheelhouse_root=root, output_path=root / "index.json", source_commit=SOURCE_COMMIT
@@ -126,7 +126,7 @@ def test_builds_deterministic_index_for_both_python_targets(tmp_path):
     assert certifi["tags"] == ["py3-none-any"]
     assert certifi["native_extensions"] == []
     assert index["wheelhouses"][1]["wheels"][0]["tags"] == [
-        "cp39-abi3-android_29_arm64_v8a"
+        "cp39-abi3-android_24_arm64_v8a"
     ]
 
 
@@ -171,7 +171,7 @@ def test_rejects_non_android_or_wrong_python_abi_wheel(tmp_path):
 def test_rejects_duplicate_python_target_wheelhouses(tmp_path):
     root = tmp_path / "android-native"
     _write_wheelhouse(root)
-    second = root / "Frostwork-Android-Wheels-cp314-api29-arm64-v8a-copy"
+    second = root / "Frostwork-Android-Wheels-cp314-api24-arm64-v8a-copy"
     second.mkdir(parents=True)
     original = next(root.glob("Frostwork-Android-Wheels-*/wheelhouse-manifest.json"))
     payload = json.loads(original.read_text())

@@ -4,8 +4,8 @@
     "platform": "android",
     "architecture": "aarch64",
     "android_abi": "arm64-v8a",
-    "minimum_api": 29,
-    "wheel_platform_tag": "android_29_arm64_v8a",
+    "minimum_api": 24,
+    "wheel_platform_tag": "android_24_arm64_v8a",
     "autoconf_triplet": "aarch64-linux-android",
     "rust_target": "aarch64-linux-android",
     "libc": "bionic"
